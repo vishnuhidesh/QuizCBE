@@ -45,7 +45,15 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The startup entrypoint automatically waits for PostgreSQL, runs `migrate`, collects static assets, and seeds idempotent demo data when `SEED_DEMO_DATA=True`.
+The startup entrypoint automatically waits for PostgreSQL, runs `migrate`, and collects static assets. Demo data is **not** seeded automatically on startup—run it manually only when needed:
+
+```bash
+# Demo accounts + both Cybersecurity quizzes
+docker compose exec web python manage.py seed_demo
+
+# Only the two Cybersecurity quizzes (no demo accounts)
+docker compose exec web python manage.py seed_cybersecurity_quiz
+```
 
 - **Application URL:** http://localhost
 - **Health Check:** http://localhost/health/

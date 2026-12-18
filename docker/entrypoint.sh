@@ -34,9 +34,4 @@ if [ "${RUN_COLLECTSTATIC:-0}" = "1" ]; then
     python manage.py collectstatic --noinput
 fi
 
-if [ "${SEED_DEMO_DATA:-False}" = "True" ] && [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
-    echo "Seeding demo data (idempotent)..."
-    python manage.py seed_demo || true
-fi
-
 exec "$@"
