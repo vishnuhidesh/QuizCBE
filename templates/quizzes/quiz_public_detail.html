@@ -1,0 +1,78 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-4xl space-y-6">
+  <a href="{% url 'quizzes:catalog' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Quizzes</a>
+
+  <div class="glass-card p-7 sm:p-9 space-y-6 border-[#B6FF00]/20">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge-lime">{{ quiz.category.name|default:"General" }}</span>
+        {% if quiz.quiz_mode == 'SELF_PACED' %}
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Self-Paced Exam</span>
+        {% else %}
+          <span class="badge-muted">Host-Managed</span>
+        {% endif %}
+      </div>
+      <span class="font-mono text-sm px-3 py-1 rounded-xl bg-white/5 border border-white/10">Code: <strong class="text-[#B6FF00]">{{ quiz.join_code }}</strong></span>
+    </div>
+
+    <div>
+      <h1 class="text-3xl font-extrabold">{{ quiz.title }}</h1>
+      <p class="text-sm text-[#929AA5] mt-2 leading-relaxed">{{ quiz.description }}</p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/10 text-sm">
+      <div>
+        <span class="text-xs text-[#929AA5] block">Questions</span>
+        <span class="font-bold text-lg">{{ quiz.total_questions }}</span>
+      </div>
+      <div>
+        <span class="text-xs text-[#929AA5] block">Duration</span>
+        <span class="font-bold text-lg">{% if quiz.quiz_mode == 'SELF_PACED' and not quiz.is_timed %}Untimed{% else %}{{ quiz.max_duration_minutes }} min{% endif %}</span>
+      </div>
+      <div>
+        <span class="text-xs text-[#929AA5] block">Difficulty</span>
+        <span class="font-bold text-lg">{{ quiz.get_difficulty_display }}</span>
+      </div>
+      <div>
+        <span class="text-xs text-[#929AA5] block">Registered</span>
+        <span class="font-bold text-lg text-[#B6FF00]">{{ reg_count }}{% if quiz.max_participants %} / {{ quiz.max_participants }}{% endif %}</span>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 pt-4 border-t border-white/10">
+      {% if quiz.quiz_mode == 'SELF_PACED' %}
+        <a href="{% url 'quizzes:self_paced_intro' quiz.id %}" class="btn-lime px-6 py-3">
+          {% if sp_in_progress %}Resume Self-Paced Quiz{% else %}Open Self-Paced Quiz{% endif %}
+        </a>
+        {% if sp_latest_completed %}
+          <a href="{% url 'quizzes:self_paced_result' sp_latest_completed.id %}" class="btn-ghost px-6 py-3">
+            View Latest Result
+          </a>
+        {% endif %}
+      {% else %}
+        <a href="{% url 'live_sessions:timed_play' quiz.id %}" class="btn-lime px-6 py-3">
+          Start Timed Quiz
+        </a>
+
+        {% if active_session %}
+          <a href="{% url 'live_sessions:join_session' active_session.id %}" class="btn-ghost px-6 py-3">
+            Enter Live Arena ({{ active_session.session_code }})
+          </a>
+        {% endif %}
+      {% endif %}
+
+      {% if registration %}
+        <span class="badge-lime py-2 px-4">You are Registered</span>
+      {% else %}
+        <form method="post" action="{% url 'quizzes:register' quiz.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-ghost px-6 py-3">Register for This Quiz</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

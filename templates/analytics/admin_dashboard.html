@@ -1,0 +1,183 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Admin Analytics Studio — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="badge-lime mb-2">Command Center</span>
+      <h1 class="text-2xl sm:text-3xl font-extrabold">Administrator <span class="text-[#B6FF00]">Analytics</span></h1>
+      <p class="text-sm text-[#929AA5]">Real-time platform health, live sessions, and engagement trends.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'accounts:download_participants_sheet' %}" class="btn-ghost text-xs border-[#B6FF00]/40 text-[#B6FF00]">Participants Sheet (.xlsx)</a>
+      <a href="{% url 'quizzes:quiz_create' %}" class="btn-lime text-xs">+ New Quiz</a>
+      <a href="{% url 'accounts:user_list' %}" class="btn-ghost text-xs">Manage Users</a>
+    </div>
+  </div>
+
+  <!-- 8 KPI Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Total Registered Users</p>
+      <p class="text-3xl font-extrabold mt-1">{{ stats.total_users }}</p>
+      <p class="text-xs text-[#B6FF00] mt-1">{{ stats.active_users }} active accounts</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Total Quizzes</p>
+      <p class="text-3xl font-extrabold mt-1">{{ stats.total_quizzes }}</p>
+      <p class="text-xs text-[#929AA5] mt-1">{{ stats.upcoming_quizzes }} upcoming scheduled</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Currently Live Arenas</p>
+      <p class="text-3xl font-extrabold mt-1 text-[#B6FF00]">{{ stats.live_sessions }}</p>
+      <p class="text-xs text-[#929AA5] mt-1">{{ stats.completed_sessions }} completed</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Total Participations</p>
+      <p class="text-3xl font-extrabold mt-1">{{ stats.total_participations }}</p>
+      <p class="text-xs text-[#B6FF00] mt-1">Avg score: {{ stats.average_score }}</p>
+    </div>
+  </div>
+
+  <!-- Live & Recent Sessions -->
+  <div class="grid lg:grid-cols-2 gap-6">
+    <div class="glass-card p-6 space-y-4">
+      <h2 class="text-lg font-bold">Live &amp; Waiting Sessions</h2>
+      <div class="space-y-3">
+        {% for sess in live_sessions %}
+        <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-sm">{{ sess.title|default:sess.quiz.title }}</p>
+            <p class="text-xs text-[#929AA5]">Code: <span class="font-mono text-[#B6FF00]">{{ sess.session_code }}</span> · {{ sess.joined_count }} joined</p>
+          </div>
+          <a href="{% url 'live_sessions:host_control' sess.id %}" class="btn-lime text-xs py-1.5 px-3">Host Console</a>
+        </div>
+        {% empty %}
+        <p class="text-sm text-[#929AA5] py-4">No live sessions running right now.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="glass-card p-6 space-y-4">
+      <h2 class="text-lg font-bold">Recent Completed Reports</h2>
+      <div class="space-y-3">
+        {% for sess in recent_completed %}
+        <div class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-sm">{{ sess.title|default:sess.quiz.title }}</p>
+            <p class="text-xs text-[#929AA5]">{{ sess.ended_at|date:"M d, Y H:i" }} · {{ sess.joined_count }} participants</p>
+          </div>
+          <div class="flex gap-2">
+            <a href="{% url 'analytics:session_report' sess.id %}" class="btn-ghost text-xs py-1.5 px-3">Report</a>
+            <a href="{% url 'analytics:export_session' sess.id 'pdf' %}" class="btn-ghost text-xs py-1.5 px-3">PDF</a>
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-sm text-[#929AA5] py-4">No completed sessions yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Self-Paced Quizzes Monitoring -->
+  {% if self_paced_quizzes %}
+  <div class="glass-card p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-bold">Self-Paced Quizzes</h2>
+      <a href="{% url 'quizzes:manage_list' %}" class="text-xs text-[#B6FF00] hover:underline">All Quizzes &rarr;</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {% for spq in self_paced_quizzes %}
+      <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-3">
+        <div>
+          <p class="font-semibold text-sm">{{ spq.title }}</p>
+          <p class="text-xs text-[#929AA5] mt-1">{{ spq.attempt_count }} attempts · {% if spq.is_timed %}{{ spq.max_duration_minutes }}m{% else %}Untimed{% endif %}</p>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <a href="{% url 'analytics:self_paced_report' spq.id %}" class="btn-lime text-xs py-1.5 px-3">Monitor &amp; Export</a>
+          <a href="{% url 'quizzes:quiz_detail_manage' spq.id %}" class="text-xs text-[#929AA5] hover:text-[#F5F7FA]">Manage</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Charts Grid -->
+  <div class="grid lg:grid-cols-2 gap-6">
+    <div class="glass-card p-6">
+      <h3 class="text-base font-bold mb-4">Registrations &amp; Participations (14 Days)</h3>
+      <div class="h-64"><canvas id="trendsChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6">
+      <h3 class="text-base font-bold mb-4">Most Popular Quizzes &amp; Avg Scores</h3>
+      <div class="h-64"><canvas id="popularChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6">
+      <h3 class="text-base font-bold mb-4">Score Distribution</h3>
+      <div class="h-64"><canvas id="scoreDistChart"></canvas></div>
+    </div>
+    <div class="glass-card p-6">
+      <h3 class="text-base font-bold mb-4">Participant Activity by City</h3>
+      <div class="h-64"><canvas id="placesChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const data = {{ charts_json|safe }};
+    const commonScales = {
+      x: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" } },
+      y: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" }, beginAtZero: true }
+    };
+
+    new Chart(document.getElementById("trendsChart"), {
+      type: "line",
+      data: {
+        labels: data.date_labels,
+        datasets: [
+          { label: "Registrations", data: data.registrations, borderColor: "#B6FF00", backgroundColor: "rgba(182,255,0,0.12)", tension: 0.35, fill: true },
+          { label: "Participations", data: data.participations, borderColor: "#38BDF8", backgroundColor: "rgba(56,189,248,0.08)", tension: 0.35, fill: true }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#F5F7FA" } } }, scales: commonScales }
+    });
+
+    new Chart(document.getElementById("popularChart"), {
+      type: "bar",
+      data: {
+        labels: data.popular_labels,
+        datasets: [
+          { label: "Participants", data: data.popular_counts, backgroundColor: "#B6FF00", borderRadius: 6 },
+          { label: "Avg Score", data: data.popular_avg_scores, backgroundColor: "#334155", borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: "#F5F7FA" } } }, scales: commonScales }
+    });
+
+    new Chart(document.getElementById("scoreDistChart"), {
+      type: "bar",
+      data: {
+        labels: data.score_bucket_labels,
+        datasets: [{ label: "Participants", data: data.score_bucket_counts, backgroundColor: "rgba(182,255,0,0.75)", borderRadius: 8 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: commonScales }
+    });
+
+    new Chart(document.getElementById("placesChart"), {
+      type: "doughnut",
+      data: {
+        labels: data.place_labels,
+        datasets: [{
+          data: data.place_counts,
+          backgroundColor: ["#B6FF00", "#84CC16", "#22C55E", "#14B8A6", "#38BDF8", "#64748B"],
+          borderWidth: 0
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: "#F5F7FA" } } } }
+    });
+  });
+</script>
+{% endblock %}

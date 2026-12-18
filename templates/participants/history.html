@@ -1,0 +1,97 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Quiz History — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold">My Quiz <span class="text-[#B6FF00]">History</span></h1>
+    <p class="text-sm text-[#929AA5]">All quiz sessions you have joined and completed.</p>
+  </div>
+
+  <div class="glass-card p-6 overflow-x-auto">
+    <h2 class="text-base font-bold mb-4">Self-Paced Quiz Attempts</h2>
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs uppercase text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">Quiz</th>
+          <th class="pb-3 pr-4">Attempt</th>
+          <th class="pb-3 pr-4">Score</th>
+          <th class="pb-3 pr-4">Breakdown</th>
+          <th class="pb-3 pr-4">Status</th>
+          <th class="pb-3 pr-4">Started</th>
+          <th class="pb-3 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for att in self_paced_attempts %}
+        <tr>
+          <td class="py-3.5 pr-4 font-semibold">{{ att.quiz.title }}</td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">#{{ att.attempt_number }}</td>
+          <td class="py-3.5 pr-4 font-mono font-bold text-[#B6FF00]">
+            {% if att.status == 'IN_PROGRESS' %}
+              —
+            {% elif att.quiz.release_results_manually and not att.quiz.results_released %}
+              Pending
+            {% elif att.quiz.show_score_after_submit %}
+              {{ att.score|floatformat:"-2" }} / {{ att.max_possible_score|floatformat:"-2" }}
+            {% else %}
+              Hidden
+            {% endif %}
+          </td>
+          <td class="py-3.5 pr-4 text-xs">{{ att.correct_count }} correct / {{ att.incorrect_count }} wrong</td>
+          <td class="py-3.5 pr-4"><span class="badge-muted">{{ att.get_status_display }}</span></td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ att.started_at|date:"M d, Y H:i" }}</td>
+          <td class="py-3.5 text-right">
+            {% if att.status == 'IN_PROGRESS' %}
+              <a href="{% url 'quizzes:self_paced_exam' att.id %}" class="text-xs text-[#B6FF00] hover:underline">Resume Exam</a>
+            {% else %}
+              <a href="{% url 'quizzes:self_paced_result' att.id %}" class="text-xs text-[#B6FF00] hover:underline">View Result</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-6 text-center text-[#929AA5]">No self-paced attempts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="glass-card p-6 overflow-x-auto">
+    <h2 class="text-base font-bold mb-4">Live Host-Managed Sessions</h2>
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs uppercase text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">Quiz</th>
+          <th class="pb-3 pr-4">Category</th>
+          <th class="pb-3 pr-4">Score</th>
+          <th class="pb-3 pr-4">Correct</th>
+          <th class="pb-3 pr-4">Status</th>
+          <th class="pb-3 pr-4">Date</th>
+          <th class="pb-3 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for sp in history %}
+        <tr>
+          <td class="py-3.5 pr-4 font-semibold">{{ sp.session.quiz.title }}</td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ sp.session.quiz.category.name|default:"General" }}</td>
+          <td class="py-3.5 pr-4 font-mono font-bold text-[#B6FF00]">{{ sp.score }}</td>
+          <td class="py-3.5 pr-4 text-xs">{{ sp.correct_count }} correct / {{ sp.incorrect_count }} wrong</td>
+          <td class="py-3.5 pr-4"><span class="badge-muted">{{ sp.session.get_status_display }}</span></td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ sp.joined_at|date:"M d, Y H:i" }}</td>
+          <td class="py-3.5 text-right">
+            {% if sp.session.status == 'COMPLETED' %}
+              <a href="{% url 'leaderboard:session_leaderboard' sp.session.id %}" class="text-xs text-[#B6FF00] hover:underline">Leaderboard</a>
+            {% else %}
+              <a href="{% url 'live_sessions:play_session' sp.session.id %}" class="text-xs text-[#B6FF00] hover:underline">Rejoin</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-8 text-center text-[#929AA5]">No quiz attempts recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

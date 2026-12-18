@@ -1,0 +1,15 @@
+{% if page_obj.has_other_pages %}
+<div class="flex items-center justify-between gap-4 pt-6 border-t border-white/10 mt-6">
+  <p class="text-xs text-[#929AA5]">
+    Page <span class="text-[#F5F7FA] font-semibold">{{ page_obj.number }}</span> of {{ page_obj.paginator.num_pages }}
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}{% for k,v in request.GET.items %}{% if k != 'page' %}&{{ k }}={{ v }}{% endif %}{% endfor %}" class="btn-ghost py-1.5 px-3 text-xs">Previous</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}{% for k,v in request.GET.items %}{% if k != 'page' %}&{{ k }}={{ v }}{% endif %}{% endfor %}" class="btn-ghost py-1.5 px-3 text-xs">Next</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

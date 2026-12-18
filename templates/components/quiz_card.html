@@ -1,0 +1,57 @@
+<div class="glass-card glass-card-hover p-6 flex flex-col justify-between gap-5">
+  <div>
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-1.5">
+        <span class="badge-muted">{{ quiz.category.name|default:"General" }}</span>
+        {% if quiz.quiz_mode == 'SELF_PACED' %}
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Self-Paced</span>
+        {% endif %}
+      </div>
+      <span class="text-xs font-semibold px-2.5 py-1 rounded-full
+        {% if quiz.status == 'LIVE' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/40
+        {% elif quiz.difficulty == 'HARD' or quiz.difficulty == 'EXPERT' %}bg-amber-500/15 text-amber-300 border border-amber-500/30
+        {% else %}bg-white/5 text-[#929AA5] border border-white/10{% endif %}">
+        {{ quiz.get_difficulty_display }}
+      </span>
+    </div>
+
+    <h3 class="text-lg font-bold text-[#F5F7FA] leading-snug mb-2">{{ quiz.title }}</h3>
+    <p class="text-sm text-[#929AA5] line-clamp-2">{{ quiz.description|default:"Competitive real-time quiz event." }}</p>
+  </div>
+
+  <div class="space-y-4">
+    <div class="grid grid-cols-3 gap-2 pt-3 border-t border-white/10 text-xs">
+      <div>
+        <span class="text-[#929AA5] block">Questions</span>
+        <span class="font-semibold text-[#F5F7FA]">{{ quiz.total_questions }}</span>
+      </div>
+      <div>
+        <span class="text-[#929AA5] block">Duration</span>
+        <span class="font-semibold text-[#F5F7FA]">{% if quiz.quiz_mode == 'SELF_PACED' and not quiz.is_timed %}Untimed{% else %}{{ quiz.max_duration_minutes }}m{% endif %}</span>
+      </div>
+      <div>
+        <span class="text-[#929AA5] block">Code</span>
+        <span class="font-mono font-semibold text-[#B6FF00]">{{ quiz.join_code }}</span>
+      </div>
+    </div>
+
+    {% if quiz.scheduled_start_time %}
+      <p class="text-xs text-[#929AA5]">
+        Scheduled: <span class="text-[#F5F7FA]">{{ quiz.scheduled_start_time|date:"M d, Y · H:i" }} UTC</span>
+      </p>
+    {% endif %}
+
+    <div class="flex items-center justify-between gap-3">
+      <span class="text-xs text-[#929AA5]">{{ quiz.reg_count|default:0 }} joined</span>
+      {% if quiz.quiz_mode == 'SELF_PACED' %}
+        <a href="{% url 'quizzes:self_paced_intro' quiz.id %}" class="btn-lime py-2 px-4 text-xs">
+          Start / Open
+        </a>
+      {% else %}
+        <a href="{% url 'quizzes:public_detail' quiz.id %}" class="btn-lime py-2 px-4 text-xs">
+          View &amp; Join
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>

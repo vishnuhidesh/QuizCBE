@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="flex flex-col lg:flex-row gap-8">
+    <!-- Sidebar -->
+    <aside class="w-full lg:w-64 shrink-0">
+      <div class="glass-card p-4 space-y-6 lg:sticky lg:top-24">
+        <div>
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#929AA5] mb-2">Participant</p>
+          <nav class="space-y-1">
+            <a href="{% url 'participants:dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'dashboard' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Overview</span>
+            </a>
+            <a href="{% url 'quizzes:catalog' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'catalog' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Explore Quizzes</span>
+            </a>
+            <a href="{% url 'participants:history' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'history' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Quiz History</span>
+            </a>
+            <a href="{% url 'analytics:my_report' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'my_report' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Performance Report</span>
+            </a>
+            <a href="{% url 'leaderboard:global' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'global' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Hall of Fame</span>
+            </a>
+          </nav>
+        </div>
+
+        {% if is_host_or_admin %}
+        <div class="pt-4 border-t border-white/10">
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#B6FF00] mb-2">Host & Admin Studio</p>
+          <nav class="space-y-1">
+            <a href="{% url 'analytics:admin_dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'admin_dashboard' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Admin Analytics</span>
+            </a>
+            <a href="{% url 'quizzes:manage_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'manage_list' or request.resolver_match.url_name == 'quiz_create' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Manage Quizzes</span>
+            </a>
+            <a href="{% url 'questions:bank' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.app_name == 'questions' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Question Bank</span>
+            </a>
+            <a href="{% url 'quizzes:categories' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'categories' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Categories</span>
+            </a>
+            <a href="{% url 'accounts:user_list' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'user_list' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>User Directory</span>
+            </a>
+            {% if is_super_admin %}
+            <a href="{% url 'core:platform_settings' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'platform_settings' %}bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/25{% else %}text-[#929AA5] hover:text-[#F5F7FA] hover:bg-white/5{% endif %}">
+              <span>Platform Settings</span>
+            </a>
+            {% endif %}
+          </nav>
+        </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <section class="flex-1 min-w-0">
+      {% block dashboard_content %}{% endblock %}
+    </section>
+  </div>
+</div>
+{% endblock %}

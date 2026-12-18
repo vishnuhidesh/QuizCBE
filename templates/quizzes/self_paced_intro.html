@@ -1,0 +1,170 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ quiz.title }} — Self-Paced Quiz — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-4xl space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a href="{% url 'quizzes:catalog' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Quizzes</a>
+    <span class="font-mono text-xs px-3 py-1 rounded-xl bg-white/5 border border-white/10">
+      Code: <strong class="text-[#B6FF00]">{{ quiz.join_code }}</strong>
+    </span>
+  </div>
+
+  <div class="glass-card p-7 sm:p-9 space-y-6 border-[#B6FF00]/20">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="badge-lime">{{ quiz.category.name|default:"General" }}</span>
+      <span class="text-xs font-semibold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+        Self-Paced Mode
+      </span>
+      <span class="badge-muted">{{ quiz.get_difficulty_display }}</span>
+    </div>
+
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold">{{ quiz.title }}</h1>
+      <p class="text-sm text-[#929AA5] mt-2 leading-relaxed">
+        {{ quiz.description|default:"Independent online assessment. Navigate freely and submit when ready." }}
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/10 text-sm">
+      <div class="p-3.5 rounded-xl bg-[#080B10]/60 border border-white/10">
+        <span class="text-xs text-[#929AA5] block">Total Questions</span>
+        <span class="font-bold text-xl text-[#F5F7FA]">{{ total_questions }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl bg-[#080B10]/60 border border-white/10">
+        <span class="text-xs text-[#929AA5] block">Time Limit</span>
+        <span class="font-bold text-xl text-[#B6FF00]">
+          {% if quiz.is_timed %}{{ quiz.max_duration_minutes }} min{% else %}Untimed{% endif %}
+        </span>
+      </div>
+      <div class="p-3.5 rounded-xl bg-[#080B10]/60 border border-white/10">
+        <span class="text-xs text-[#929AA5] block">Maximum Marks</span>
+        <span class="font-bold text-xl text-[#F5F7FA]">{{ max_marks|floatformat:"-2" }}</span>
+      </div>
+      <div class="p-3.5 rounded-xl bg-[#080B10]/60 border border-white/10">
+        <span class="text-xs text-[#929AA5] block">Attempts</span>
+        <span class="font-bold text-base text-[#F5F7FA]">
+          {% if quiz.allow_multiple_attempts %}Multiple Allowed{% else %}Single Attempt{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="p-5 rounded-2xl bg-[#080B10]/70 border border-white/10 space-y-3">
+      <h2 class="text-sm font-bold text-[#F5F7FA] uppercase tracking-wider">Exam Instructions</h2>
+      <ul class="text-sm text-[#929AA5] space-y-2 list-disc list-inside">
+        <li>You can move freely between questions using <strong class="text-[#F5F7FA]">Previous</strong>, <strong class="text-[#F5F7FA]">Next</strong>, or the numbered question palette.</li>
+        <li>Your answers are <strong class="text-[#F5F7FA]">saved automatically</strong> and can be changed or cleared anytime before final submission.</li>
+        <li>Use <strong class="text-[#F5F7FA]">Mark for Review</strong> to flag questions you want to double-check later.</li>
+        {% if quiz.is_timed %}
+          <li>
+            This is a <strong class="text-[#B6FF00]">timed assessment ({{ quiz.max_duration_minutes }} minutes)</strong>.
+            The server timer starts when you begin, persists if you refresh, and automatically submits your saved answers when time expires.
+          </li>
+          {% if not quiz.allow_early_submit %}
+            <li class="text-amber-300">Early submission is disabled; your answers will be submitted when the timer ends.</li>
+          {% endif %}
+        {% else %}
+          <li>This quiz is <strong class="text-[#B6FF00]">untimed</strong> — take as long as you need and submit when ready.</li>
+        {% endif %}
+        {% if quiz.negative_marking_enabled %}
+          <li class="text-amber-300">Negative marking applies for incorrect answers according to each question's penalty.</li>
+        {% else %}
+          <li>No negative marking for incorrect answers.</li>
+        {% endif %}
+        {% if quiz.available_from or quiz.available_until %}
+          <li>
+            Availability window:
+            {% if quiz.available_from %}from {{ quiz.available_from|date:"M d, Y H:i" }} UTC{% endif %}
+            {% if quiz.available_until %} until {{ quiz.available_until|date:"M d, Y H:i" }} UTC{% endif %}.
+          </li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+      {% if in_progress_attempt %}
+        <div>
+          <p class="text-sm font-semibold text-[#B6FF00]">You have an attempt in progress (Attempt #{{ in_progress_attempt.attempt_number }}).</p>
+          <p class="text-xs text-[#929AA5]">
+            Started {{ in_progress_attempt.started_at|date:"M d, Y · H:i" }} UTC
+            {% if quiz.is_timed and in_progress_attempt.deadline_at %} · Ends {{ in_progress_attempt.deadline_at|date:"H:i:s" }} UTC{% endif %}
+          </p>
+        </div>
+        <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-lime px-7 py-3">Resume Quiz</button>
+        </form>
+      {% elif can_start %}
+        <div class="text-xs text-[#929AA5]">
+          {% if completed_attempts %}
+            You have completed {{ completed_attempts|length }} attempt{{ completed_attempts|length|pluralize }}.
+          {% else %}
+            Ready when you are. Click Start Quiz to launch your attempt.
+          {% endif %}
+        </div>
+        <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-lime px-8 py-3">Start Quiz</button>
+        </form>
+      {% elif not avail_ok %}
+        <div class="w-full p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">
+          {{ avail_err }}
+        </div>
+      {% else %}
+        <div class="text-sm text-[#929AA5]">
+          You have completed this quiz (single attempt allowed).
+        </div>
+        {% if completed_attempts %}
+          <a href="{% url 'quizzes:self_paced_result' completed_attempts.0.id %}" class="btn-lime px-6 py-3">
+            View Your Result
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% if completed_attempts %}
+  <div class="glass-card p-6">
+    <h2 class="text-lg font-bold mb-4">Your Completed Attempts</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs text-[#929AA5] border-b border-white/10">
+          <tr>
+            <th class="pb-3 pr-4">Attempt</th>
+            <th class="pb-3 pr-4">Submitted</th>
+            <th class="pb-3 pr-4">Duration</th>
+            <th class="pb-3 pr-4">Score</th>
+            <th class="pb-3 text-right">Details</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5">
+          {% for att in completed_attempts %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold">#{{ att.attempt_number }}</td>
+            <td class="py-3 pr-4 text-xs text-[#929AA5]">{{ att.completed_at|date:"M d, Y · H:i" }} UTC</td>
+            <td class="py-3 pr-4 text-xs text-[#929AA5]">{{ att.time_taken_seconds }}s</td>
+            <td class="py-3 pr-4 font-semibold text-[#B6FF00]">
+              {% if quiz.release_results_manually and not quiz.results_released %}
+                <span class="text-xs text-[#929AA5] font-normal">Pending Release</span>
+              {% elif quiz.show_score_after_submit %}
+                {{ att.score|floatformat:"-2" }} / {{ att.max_possible_score|floatformat:"-2" }}
+              {% else %}
+                <span class="text-xs text-[#929AA5] font-normal">Hidden</span>
+              {% endif %}
+            </td>
+            <td class="py-3 text-right">
+              <a href="{% url 'quizzes:self_paced_result' att.id %}" class="text-xs font-semibold text-[#B6FF00] hover:underline">
+                View Result &rarr;
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

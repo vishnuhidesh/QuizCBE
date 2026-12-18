@@ -1,0 +1,105 @@
+{% extends "dashboard_base.html" %}
+{% block title %}User Directory — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold">User <span class="text-[#B6FF00]">Directory</span></h1>
+      <p class="text-sm text-[#929AA5]">Search, filter, manage accounts, and export participant lists.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'accounts:download_participants_sheet' %}" class="btn-ghost text-xs py-2 border-[#B6FF00]/40 text-[#B6FF00]">Live Participants Sheet (.xlsx)</a>
+      <a href="{% url 'accounts:export_users' 'csv' %}?{{ request.GET.urlencode }}" class="btn-ghost text-xs py-2">Export CSV</a>
+      <a href="{% url 'accounts:export_users' 'xlsx' %}?{{ request.GET.urlencode }}" class="btn-ghost text-xs py-2">Export Excel</a>
+      {% if is_super_admin %}
+        <a href="{% url 'accounts:user_create' %}" class="btn-lime text-xs py-2">+ Create User / Host</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="get" class="glass-card p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+    <div class="lg:col-span-2">
+      <label class="block text-[11px] text-[#929AA5] mb-1">Search Name / Email / Phone</label>
+      <input type="text" name="q" value="{{ filters.q|default:'' }}" placeholder="Search..." class="input-dark py-2" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Place</label>
+      <input type="text" name="place" value="{{ filters.place|default:'' }}" list="places-list" placeholder="City / Town" class="input-dark py-2" />
+      <datalist id="places-list">
+        {% for pl in places %}<option value="{{ pl }}">{% endfor %}
+      </datalist>
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Role</label>
+      <select name="role" class="input-dark py-2">
+        <option value="">All Roles</option>
+        {% for val, lbl in role_choices %}
+          <option value="{{ val }}" {% if filters.role == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Joined After</label>
+      <input type="date" name="date_from" value="{{ filters.date_from|default:'' }}" class="input-dark py-2" />
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn-lime py-2.5 flex-1 text-xs">Filter</button>
+      <a href="{% url 'accounts:user_list' %}" class="btn-ghost py-2.5 px-3 text-xs">Reset</a>
+    </div>
+  </form>
+
+  <!-- Users Table -->
+  <div class="glass-card p-6 overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs uppercase text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">User</th>
+          <th class="pb-3 pr-4">Phone</th>
+          <th class="pb-3 pr-4">Place</th>
+          <th class="pb-3 pr-4">Role</th>
+          <th class="pb-3 pr-4">Status</th>
+          <th class="pb-3 pr-4">Joined</th>
+          <th class="pb-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for u in page_obj %}
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-3.5 pr-4">
+            <a href="{% url 'accounts:user_detail' u.id %}" class="font-semibold text-[#F5F7FA] hover:text-[#B6FF00]">{{ u.full_name }}</a>
+            <p class="text-xs text-[#929AA5]">{{ u.email }}</p>
+          </td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ u.phone_number }}</td>
+          <td class="py-3.5 pr-4 text-xs">{{ u.place }}</td>
+          <td class="py-3.5 pr-4"><span class="badge-muted">{{ u.get_role_display }}</span></td>
+          <td class="py-3.5 pr-4">
+            {% if u.is_active %}
+              <span class="badge-lime">Active</span>
+            {% else %}
+              <span class="px-2.5 py-1 rounded-full text-xs bg-red-500/15 text-red-300 border border-red-500/30">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ u.date_joined|date:"M d, Y" }}</td>
+          <td class="py-3.5 text-right space-x-2 whitespace-nowrap">
+            <a href="{% url 'accounts:user_detail' u.id %}" class="text-xs text-[#B6FF00] hover:underline">Profile</a>
+            {% if u.id != user.id %}
+            <form method="post" action="{% url 'accounts:user_toggle_active' u.id %}" class="inline">
+              {% csrf_token %}
+              <button type="submit" class="text-xs {% if u.is_active %}text-red-400{% else %}text-emerald-400{% endif %} hover:underline">
+                {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
+              </button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-8 text-center text-[#929AA5]">No users match the current filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "components/pagination.html" with page_obj=page_obj %}
+  </div>
+</div>
+{% endblock %}

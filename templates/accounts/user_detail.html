@@ -1,0 +1,93 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ target_user.full_name }} — User Profile{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <a href="{% url 'accounts:user_list' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Directory</a>
+      <h1 class="text-2xl sm:text-3xl font-bold mt-1">{{ target_user.full_name }}</h1>
+      <p class="text-sm text-[#929AA5]">{{ target_user.email }} · {{ target_user.phone_number }} · {{ target_user.place }}</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="{% url 'analytics:participant_report' target_user.id %}" class="btn-ghost text-xs">Full Analytics Report</a>
+      {% if target_user.id != user.id %}
+      <form method="post" action="{% url 'accounts:user_toggle_active' target_user.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'accounts:user_detail' target_user.id %}" />
+        <button type="submit" class="{% if target_user.is_active %}btn-danger{% else %}btn-lime{% endif %} text-xs">
+          {% if target_user.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-4 gap-4">
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Role</p>
+      <p class="text-lg font-bold text-[#B6FF00] mt-1">{{ target_user.get_role_display }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Quizzes Participated</p>
+      <p class="text-2xl font-bold mt-1">{{ target_user.profile.total_quizzes_participated }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Highest Score</p>
+      <p class="text-2xl font-bold mt-1">{{ target_user.profile.highest_score }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Best Rank</p>
+      <p class="text-2xl font-bold text-[#B6FF00] mt-1">#{{ target_user.profile.best_rank|default:"-" }}</p>
+    </div>
+  </div>
+
+  {% if is_super_admin and target_user.id != user.id %}
+  <div class="glass-card p-5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h3 class="font-bold text-sm">Change Role Assignment</h3>
+      <p class="text-xs text-[#929AA5]">Promote or adjust permissions for this account.</p>
+    </div>
+    <form method="post" action="{% url 'accounts:user_change_role' target_user.id %}" class="flex items-center gap-3">
+      {% csrf_token %}
+      <select name="role" class="input-dark py-2 w-56">
+        {% for val, lbl in role_choices %}
+          <option value="{{ val }}" {% if target_user.role == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn-lime text-xs py-2.5">Update Role</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="glass-card p-6">
+    <h2 class="text-lg font-bold mb-4">Quiz Participation History</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs text-[#929AA5] border-b border-white/10">
+          <tr>
+            <th class="pb-3 pr-4">Quiz</th>
+            <th class="pb-3 pr-4">Session</th>
+            <th class="pb-3 pr-4">Score</th>
+            <th class="pb-3 pr-4">Correct</th>
+            <th class="pb-3">Date</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5">
+          {% for sp in participations %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold">{{ sp.session.quiz.title }}</td>
+            <td class="py-3 pr-4 font-mono text-xs text-[#929AA5]">{{ sp.session.session_code }}</td>
+            <td class="py-3 pr-4 font-bold text-[#B6FF00]">{{ sp.score }}</td>
+            <td class="py-3 pr-4 text-xs">{{ sp.correct_count }} / {{ sp.correct_count|add:sp.incorrect_count }}</td>
+            <td class="py-3 text-xs text-[#929AA5]">{{ sp.joined_at|date:"M d, Y H:i" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-6 text-center text-[#929AA5]">No quiz history recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

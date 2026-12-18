@@ -1,0 +1,144 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Session Report: {{ session.quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <a href="{% url 'analytics:admin_dashboard' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Analytics</a>
+      <h1 class="text-2xl sm:text-3xl font-extrabold mt-1">{{ session.title|default:session.quiz.title }} <span class="text-[#B6FF00]">Report</span></h1>
+      <p class="text-sm text-[#929AA5]">Session Code: {{ session.session_code }} · Host: {{ session.host.full_name|default:"-" }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'analytics:export_session' session.id 'csv' %}" class="btn-ghost text-xs">Export CSV</a>
+      <a href="{% url 'analytics:export_session' session.id 'xlsx' %}" class="btn-ghost text-xs">Export Excel</a>
+      <a href="{% url 'analytics:export_session' session.id 'pdf' %}" class="btn-lime text-xs">Download PDF</a>
+    </div>
+  </div>
+
+  <!-- Summary Metrics -->
+  <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Participants</p>
+      <p class="text-2xl font-extrabold mt-1">{{ report.total_participants }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Completed</p>
+      <p class="text-2xl font-extrabold mt-1">{{ report.completed_attempts }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Completion Rate</p>
+      <p class="text-2xl font-extrabold mt-1 text-[#B6FF00]">{{ report.completion_rate }}%</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Average Score</p>
+      <p class="text-2xl font-extrabold mt-1">{{ report.average_score }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Highest / Lowest</p>
+      <p class="text-xl font-extrabold mt-1">{{ report.highest_score }} / {{ report.lowest_score }}</p>
+    </div>
+    <div class="glass-card p-4">
+      <p class="text-xs text-[#929AA5]">Avg Total Time</p>
+      <p class="text-2xl font-extrabold mt-1">{{ report.avg_response_sec }}s</p>
+    </div>
+  </div>
+
+  <!-- Question-wise Accuracy Chart -->
+  <div class="glass-card p-6">
+    <h2 class="text-lg font-bold mb-4">Question-Wise Accuracy (%)</h2>
+    <div class="h-64"><canvas id="qAccuracyChart"></canvas></div>
+  </div>
+
+  <!-- Participant Submissions & Individual Scores -->
+  <div class="glass-card p-6 overflow-x-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Participant Submissions &amp; Individual Scores</h2>
+      <a href="{% url 'leaderboard:session_leaderboard' session.id %}" class="text-xs text-[#B6FF00] hover:underline">Full Leaderboard &rarr;</a>
+    </div>
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs uppercase text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">Rank</th>
+          <th class="pb-3 pr-4">Participant</th>
+          <th class="pb-3 pr-4">Place</th>
+          <th class="pb-3 pr-4">Score</th>
+          <th class="pb-3 pr-4">Correct / Wrong / Unanswered</th>
+          <th class="pb-3 text-right">Time (s)</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for sp in top_participants %}
+        <tr>
+          <td class="py-3 pr-4 font-mono font-bold text-[#B6FF00]">#{{ forloop.counter }}</td>
+          <td class="py-3 pr-4 font-semibold">{{ sp.user.full_name }} <span class="text-xs font-normal text-[#929AA5]">({{ sp.user.email }})</span></td>
+          <td class="py-3 pr-4 text-xs text-[#929AA5]">{{ sp.user.place }}</td>
+          <td class="py-3 pr-4 font-mono font-bold text-[#B6FF00]">{{ sp.score }}</td>
+          <td class="py-3 pr-4 text-xs">{{ sp.correct_count }} / {{ sp.incorrect_count }} / {{ sp.unanswered_count }}</td>
+          <td class="py-3 text-right font-mono text-xs text-[#929AA5]">{{ sp.total_response_time_ms|floatformat:0 }} ms</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="py-6 text-center text-[#929AA5]">No participant submissions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Question Breakdown -->
+  <div class="glass-card p-6 space-y-4">
+    <h2 class="text-lg font-bold">Question-Wise Breakdown &amp; Answer Distribution</h2>
+    <div class="space-y-4">
+      {% for qs in report.question_stats %}
+      <div class="p-4 rounded-2xl bg-[#0D1219] border border-white/10 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="badge-lime">Q{{ qs.number }} · {{ qs.question.get_question_type_display }}</span>
+          <div class="text-xs text-[#929AA5] flex gap-4">
+            <span>Accuracy: <strong class="text-[#B6FF00]">{{ qs.accuracy }}%</strong> ({{ qs.correct_answers }}/{{ qs.total_answers }})</span>
+            <span>Avg Time: <strong>{{ qs.avg_response_sec }}s</strong></span>
+          </div>
+        </div>
+        <p class="font-medium text-sm">{{ qs.question.text }}</p>
+        {% if qs.option_distribution %}
+        <div class="grid sm:grid-cols-2 gap-2 text-xs">
+          {% for opt in qs.option_distribution %}
+          <div class="p-2.5 rounded-xl border {% if opt.is_correct %}border-[#B6FF00]/40 bg-[#B6FF00]/10{% else %}border-white/5 bg-white/[0.02]{% endif %} flex items-center justify-between">
+            <span>{{ opt.text }}</span>
+            <span class="font-mono font-bold">{{ opt.count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const ctx = document.getElementById("qAccuracyChart");
+    if (!ctx) return;
+    new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: {{ q_labels_json|safe }},
+        datasets: [{
+          label: "Accuracy %",
+          data: {{ q_accuracies_json|safe }},
+          backgroundColor: "#B6FF00",
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" } },
+          y: { max: 100, beginAtZero: true, ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" } }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

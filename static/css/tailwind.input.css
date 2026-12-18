@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #080B10;
+    color: #F5F7FA;
+    font-family: "Plus Jakarta Sans", "Inter", "Manrope", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  input, select, textarea {
+    color-scheme: dark;
+  }
+}
+
+/* Subtle architectural grid backdrop */
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.bg-radial-lime {
+  background-image: radial-gradient(circle at 50% 0%, rgba(182, 255, 0, 0.10), transparent 55%);
+}
+
+/* Glassmorphism cards */
+.glass-card {
+  background: linear-gradient(145deg, rgba(21, 30, 40, 0.88), rgba(13, 18, 25, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card-hover:hover {
+  border-color: rgba(182, 255, 0, 0.35);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 0 24px rgba(182, 255, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Primary Neon Lime Button */
+.btn-lime {
+  @apply inline-flex items-center justify-center gap-2 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer;
+  background-color: #B6FF00;
+  color: #080B10;
+  box-shadow: 0 4px 18px rgba(182, 255, 0, 0.22);
+}
+
+.btn-lime:hover:not(:disabled) {
+  background-color: #C5FF33;
+  box-shadow: 0 6px 26px rgba(182, 255, 0, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-lime:disabled {
+  @apply opacity-50 cursor-not-allowed;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 font-medium text-sm px-4 py-2.5 rounded-xl transition-all duration-200 cursor-pointer;
+  background-color: rgba(255, 255, 255, 0.04);
+  color: #F5F7FA;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center gap-2 font-medium text-sm px-4 py-2.5 rounded-xl transition-all duration-200 cursor-pointer;
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.32);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+/* Inputs */
+.input-dark {
+  @apply w-full rounded-xl px-4 py-3 text-sm text-[#F5F7FA] placeholder-[#646E7A] outline-none transition-all duration-150;
+  background-color: #0D1219;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.input-dark:focus {
+  border-color: #B6FF00;
+  box-shadow: 0 0 0 3px rgba(182, 255, 0, 0.12);
+}
+
+/* Badges */
+.badge-lime {
+  @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold;
+  background-color: rgba(182, 255, 0, 0.12);
+  color: #B6FF00;
+  border: 1px solid rgba(182, 255, 0, 0.28);
+}
+
+.badge-muted {
+  @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #929AA5;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Option cards in live quiz */
+.quiz-option {
+  @apply w-full text-left p-4 sm:p-5 rounded-2xl transition-all duration-150 cursor-pointer flex items-center gap-4;
+  background: rgba(17, 24, 32, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: rgba(182, 255, 0, 0.45);
+  background: rgba(26, 36, 48, 0.95);
+}
+
+.quiz-option-selected {
+  background: rgba(182, 255, 0, 0.12) !important;
+  border-color: #B6FF00 !important;
+  box-shadow: 0 0 22px rgba(182, 255, 0, 0.14);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #080B10;
+}
+::-webkit-scrollbar-thumb {
+  background: #1E2936;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2C3A4B;
+}

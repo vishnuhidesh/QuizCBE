@@ -1,0 +1,134 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{% if is_edit %}Edit Question{% else %}Create Question{% endif %} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-3xl space-y-6" x-data="{
+  qtype: '{{ form.question_type.value|default:"SINGLE_MCQ" }}',
+  options: [
+    {% for opt in existing_options %}
+      { text: '{{ opt.text|escapejs }}', correct: {{ opt.is_correct|yesno:"true,false" }} },
+    {% empty %}
+      { text: '', correct: true },
+      { text: '', correct: false },
+      { text: '', correct: false },
+      { text: '', correct: false },
+    {% endfor %}
+  ],
+  addOption() { this.options.push({ text: '', correct: false }); },
+  removeOption(i) { if (this.options.length > 2) this.options.splice(i, 1); }
+}">
+  <div>
+    {% if quiz %}
+      <a href="{% url 'quizzes:quiz_detail_manage' quiz.id %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to {{ quiz.title }}</a>
+    {% else %}
+      <a href="{% url 'questions:bank' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Question Bank</a>
+    {% endif %}
+    <h1 class="text-2xl sm:text-3xl font-bold mt-1">{% if is_edit %}Edit{% else %}Create{% endif %} <span class="text-[#B6FF00]">Question</span></h1>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="glass-card p-6 sm:p-8 space-y-5">
+    {% csrf_token %}
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Question Type</label>
+        <select name="question_type" x-model="qtype" class="input-dark">
+          {% for val, lbl in form.fields.question_type.choices %}
+            <option value="{{ val }}">{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Category</label>
+        {{ form.category }}
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs text-[#929AA5] mb-1.5">Question Prompt *</label>
+      {{ form.text }}
+    </div>
+
+    <div>
+      <label class="block text-xs text-[#929AA5] mb-1.5">Image Attachment (Optional / Image-based)</label>
+      {{ form.image }}
+    </div>
+
+    <!-- Option Builder for MCQ / Image-Based -->
+    <div x-show="['SINGLE_MCQ', 'MULTI_MCQ', 'IMAGE_BASED'].includes(qtype)" class="space-y-3 p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-[#B6FF00]">Answer Options (check correct option(s))</span>
+        <button type="button" @click="addOption()" class="btn-ghost text-xs py-1 px-3">+ Option</button>
+      </div>
+      <template x-for="(opt, idx) in options" :key="idx">
+        <div class="flex items-center gap-3">
+          <input type="checkbox" name="option_correct" :value="idx" x-model="opt.correct" class="w-4 h-4 accent-[#B6FF00]" />
+          <input type="text" name="option_text" x-model="opt.text" :placeholder="'Option ' + (idx + 1)" class="input-dark py-2 flex-1" />
+          <button type="button" @click="removeOption(idx)" class="text-xs text-red-400 px-2">&times;</button>
+        </div>
+      </template>
+    </div>
+
+    <!-- True / False Selector -->
+    <div x-show="qtype === 'TRUE_FALSE'" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2">
+      <span class="text-xs font-semibold text-[#B6FF00] block">Correct Answer</span>
+      <div class="flex gap-6 text-sm">
+        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tf_correct" value="true" checked class="accent-[#B6FF00]" /> True</label>
+        <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="tf_correct" value="false" class="accent-[#B6FF00]" /> False</label>
+      </div>
+    </div>
+
+    <!-- Text / Fill Blank / Numerical Answer -->
+    <div x-show="['TEXT_BASED', 'FILL_BLANK', 'NUMERICAL', 'IMAGE_BASED'].includes(qtype)" class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Correct Answer Text (separate aliases with |)</label>
+        {{ form.correct_answer_text }}
+      </div>
+      <div x-show="qtype === 'NUMERICAL'">
+        <label class="block text-xs text-[#929AA5] mb-1.5">Numerical Tolerance (±)</label>
+        {{ form.numerical_tolerance }}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Marks</label>
+        {{ form.marks }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Negative Marks</label>
+        {{ form.negative_marks }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Time Limit (sec)</label>
+        {{ form.time_limit_seconds }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Order</label>
+        {{ form.order }}
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Difficulty</label>
+        {{ form.difficulty }}
+      </div>
+      <div class="flex items-end pb-2">
+        <label class="flex items-center gap-2.5 text-sm cursor-pointer">{{ form.is_bank_question }}<span>Save in Reusable Question Bank</span></label>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs text-[#929AA5] mb-1.5">Explanation (shown on reveal)</label>
+      {{ form.explanation }}
+    </div>
+
+    <button type="submit" class="btn-lime px-8">Save Question</button>
+  </form>
+</div>
+<script>
+  document.querySelectorAll('form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), form select, form textarea').forEach(el => {
+    el.classList.add('input-dark');
+  });
+</script>
+{% endblock %}

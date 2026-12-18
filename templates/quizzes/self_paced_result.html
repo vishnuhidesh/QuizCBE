@@ -1,0 +1,163 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Result: {{ quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-5xl space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <a href="{% url 'quizzes:self_paced_intro' quiz.id %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Quiz Intro</a>
+    <span class="badge-muted">Attempt #{{ attempt.attempt_number }}</span>
+  </div>
+
+  <!-- Header -->
+  <div class="glass-card p-6 sm:p-8 border-[#B6FF00]/20 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="badge-lime">Self-Paced Result</span>
+          {% if attempt.is_auto_submitted %}
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Auto-Submitted on Time Expiry
+            </span>
+          {% endif %}
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold">{{ quiz.title }}</h1>
+        <p class="text-xs text-[#929AA5] mt-1">
+          Started {{ attempt.started_at|date:"M d, Y · H:i" }} UTC ·
+          Submitted {{ attempt.completed_at|date:"M d, Y · H:i" }} UTC
+        </p>
+      </div>
+
+      {% if show_score and quiz.passing_score > 0 %}
+        {% if attempt.score >= quiz.passing_score %}
+          <span class="px-4 py-2 rounded-xl bg-[#B6FF00]/15 border border-[#B6FF00]/40 text-[#B6FF00] font-bold text-sm">
+            PASSED (Pass Mark: {{ quiz.passing_score|floatformat:"-2" }})
+          </span>
+        {% else %}
+          <span class="px-4 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 font-bold text-sm">
+            BELOW PASSING SCORE ({{ quiz.passing_score|floatformat:"-2" }})
+          </span>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if results_hidden %}
+      <div class="p-6 rounded-2xl bg-[#080B10]/70 border border-white/10 text-center space-y-2">
+        <h2 class="text-lg font-bold text-[#B6FF00]">Submission Recorded</h2>
+        <p class="text-sm text-[#929AA5] max-w-xl mx-auto">
+          Your answers have been safely saved. Results and explanations will become available once released by the quiz administrator.
+        </p>
+      </div>
+    {% elif show_score %}
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-4 border-t border-white/10">
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-[#B6FF00]/30">
+          <span class="text-[11px] text-[#929AA5] block">Score</span>
+          <span class="text-xl font-extrabold text-[#B6FF00]">
+            {{ attempt.score|floatformat:"-2" }} <span class="text-xs font-normal text-[#929AA5]">/ {{ attempt.max_possible_score|floatformat:"-2" }}</span>
+          </span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-white/10">
+          <span class="text-[11px] text-[#929AA5] block">Percentage</span>
+          <span class="text-xl font-extrabold">{{ percentage }}%</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-white/10">
+          <span class="text-[11px] text-[#929AA5] block">Correct</span>
+          <span class="text-xl font-extrabold text-[#B6FF00]">{{ attempt.correct_count }}</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-white/10">
+          <span class="text-[11px] text-[#929AA5] block">Incorrect</span>
+          <span class="text-xl font-extrabold text-red-400">{{ attempt.incorrect_count }}</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-white/10">
+          <span class="text-[11px] text-[#929AA5] block">Unanswered</span>
+          <span class="text-xl font-extrabold text-[#929AA5]">{{ attempt.unanswered_count }}</span>
+        </div>
+        <div class="p-3.5 rounded-xl bg-[#080B10]/70 border border-white/10">
+          <span class="text-[11px] text-[#929AA5] block">Time Taken</span>
+          <span class="text-xl font-extrabold">{{ attempt.time_taken_seconds }}s</span>
+        </div>
+      </div>
+    {% else %}
+      <div class="p-4 rounded-xl bg-[#080B10]/70 border border-white/10 text-sm text-[#929AA5]">
+        Score display is disabled for this quiz.
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Question-by-Question Review -->
+  {% if show_answers and review_items %}
+  <div class="space-y-4">
+    <h2 class="text-xl font-bold">Question Review &amp; Explanations</h2>
+
+    {% for item in review_items %}
+      <div class="glass-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white/5 border border-white/10">Q{{ item.number }}</span>
+            <span class="badge-muted text-[11px]">{{ item.category }}</span>
+            {% if not item.is_answered %}
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/5 text-[#929AA5] border border-white/10">Unanswered</span>
+            {% elif item.is_correct %}
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#B6FF00]/15 text-[#B6FF00] border border-[#B6FF00]/40">Correct</span>
+            {% else %}
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-300 border border-red-500/30">Incorrect</span>
+            {% endif %}
+          </div>
+          <span class="text-xs font-semibold {% if item.marks_awarded > 0 %}text-[#B6FF00]{% elif item.marks_awarded < 0 %}text-red-400{% else %}text-[#929AA5]{% endif %}">
+            Marks: {{ item.marks_awarded|floatformat:"-2" }}
+          </span>
+        </div>
+
+        <p class="text-base font-semibold leading-relaxed">{{ item.text }}</p>
+
+        {% if item.options %}
+          <div class="grid sm:grid-cols-2 gap-2.5 text-sm">
+            {% for opt in item.options %}
+              <div class="p-3 rounded-xl border flex items-center justify-between gap-2
+                {% if opt.is_correct %}
+                  bg-[#B6FF00]/12 border-[#B6FF00]/50 text-[#F5F7FA]
+                {% elif opt.is_selected and not opt.is_correct %}
+                  bg-red-500/12 border-red-500/40 text-red-200
+                {% else %}
+                  bg-[#080B10]/50 border-white/10 text-[#929AA5]
+                {% endif %}">
+                <span>{{ opt.text }}</span>
+                <span class="text-[11px] font-semibold shrink-0">
+                  {% if opt.is_correct and opt.is_selected %}
+                    Your Answer (Correct)
+                  {% elif opt.is_correct %}
+                    Correct Answer
+                  {% elif opt.is_selected %}
+                    Your Answer
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="grid sm:grid-cols-2 gap-3 text-sm">
+            <div class="p-3 rounded-xl bg-[#080B10]/60 border border-white/10">
+              <span class="text-xs text-[#929AA5] block">Your Answer</span>
+              <span class="font-medium">{{ item.text_answer|default:"—" }}</span>
+            </div>
+            <div class="p-3 rounded-xl bg-[#B6FF00]/10 border border-[#B6FF00]/30">
+              <span class="text-xs text-[#B6FF00] block">Accepted Answer</span>
+              <span class="font-medium text-[#F5F7FA]">{{ item.correct_answer_text|default:"—" }}</span>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if item.explanation %}
+          <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm text-[#929AA5]">
+            <strong class="text-[#F5F7FA]">Explanation:</strong> {{ item.explanation }}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% elif not show_answers and not results_hidden %}
+    <div class="glass-card p-5 text-sm text-[#929AA5]">
+      Answer key and explanations are not enabled for participant review on this quiz.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

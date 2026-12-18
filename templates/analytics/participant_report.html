@@ -1,0 +1,94 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Performance Report — {{ target_user.full_name }}{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold">{{ target_user.full_name }} — <span class="text-[#B6FF00]">Performance Report</span></h1>
+    <p class="text-sm text-[#929AA5]">{{ target_user.place }} · Accuracy, rank progression, and quiz history.</p>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Overall Accuracy</p>
+      <p class="text-3xl font-extrabold text-[#B6FF00] mt-1">{{ accuracy }}%</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Correct Answers</p>
+      <p class="text-3xl font-extrabold mt-1">{{ total_correct }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Incorrect Answers</p>
+      <p class="text-3xl font-extrabold text-red-400 mt-1">{{ total_incorrect }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Best Rank</p>
+      <p class="text-3xl font-extrabold text-[#B6FF00] mt-1">#{{ target_user.profile.best_rank|default:"-" }}</p>
+    </div>
+  </div>
+
+  <div class="glass-card p-6">
+    <h2 class="text-lg font-bold mb-4">Score &amp; Rank Progression</h2>
+    <div class="h-64"><canvas id="perfChart"></canvas></div>
+  </div>
+
+  <div class="glass-card p-6 overflow-x-auto">
+    <h2 class="text-lg font-bold mb-4">Rank History</h2>
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">Quiz</th>
+          <th class="pb-3 pr-4">Rank</th>
+          <th class="pb-3 pr-4">Score</th>
+          <th class="pb-3 pr-4">Correct</th>
+          <th class="pb-3 text-right">Response Time</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for r in ranks %}
+        <tr>
+          <td class="py-3 pr-4 font-semibold">{{ r.session.quiz.title }}</td>
+          <td class="py-3 pr-4 font-mono font-bold text-[#B6FF00]">#{{ r.rank }}</td>
+          <td class="py-3 pr-4 font-mono">{{ r.score }}</td>
+          <td class="py-3 pr-4">{{ r.correct_answers }}</td>
+          <td class="py-3 text-right font-mono text-xs text-[#929AA5]">{{ r.response_time_seconds }}s</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="py-6 text-center text-[#929AA5]">No completed ranked quizzes yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const labels = {{ trend_labels_json|safe }};
+    const scores = {{ trend_scores_json|safe }};
+    const ctx = document.getElementById("perfChart");
+    if (!ctx) return;
+    new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels.length ? labels : ["No data"],
+        datasets: [{
+          label: "Score",
+          data: scores.length ? scores : [0],
+          borderColor: "#B6FF00",
+          backgroundColor: "rgba(182,255,0,0.12)",
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" } },
+          y: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" }, beginAtZero: true }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

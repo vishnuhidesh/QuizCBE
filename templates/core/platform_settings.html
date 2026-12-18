@@ -1,0 +1,74 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Platform Settings — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold">Platform <span class="text-[#B6FF00]">Configuration</span></h1>
+    <p class="text-sm text-[#929AA5] mt-1">Global system policies and immutable security audit trail.</p>
+  </div>
+
+  <div class="grid lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 glass-card p-6">
+      <h2 class="text-lg font-bold mb-4">Global Controls</h2>
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Platform Name</label>
+          <input type="text" name="site_name" value="{{ settings_obj.site_name }}" class="input-dark" required />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Max Concurrent Live Sessions</label>
+          <input type="number" name="max_concurrent_sessions" value="{{ settings_obj.max_concurrent_sessions }}" min="1" class="input-dark" />
+        </div>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" name="allow_registration" {% if settings_obj.allow_registration %}checked{% endif %} class="w-4 h-4 accent-[#B6FF00]" />
+          <span>Allow Public Registration</span>
+        </label>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" name="require_email_verification" {% if settings_obj.require_email_verification %}checked{% endif %} class="w-4 h-4 accent-[#B6FF00]" />
+          <span>Require Email Verification Before Login</span>
+        </label>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" name="default_speed_bonus_enabled" {% if settings_obj.default_speed_bonus_enabled %}checked{% endif %} class="w-4 h-4 accent-[#B6FF00]" />
+          <span>Enable Speed Bonus by Default</span>
+        </label>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" name="maintenance_mode" {% if settings_obj.maintenance_mode %}checked{% endif %} class="w-4 h-4 accent-[#B6FF00]" />
+          <span>Maintenance Mode</span>
+        </label>
+        <button type="submit" class="btn-lime w-full">Save Global Settings</button>
+      </form>
+    </div>
+
+    <div class="lg:col-span-7 glass-card p-6 overflow-hidden">
+      <h2 class="text-lg font-bold mb-4">Recent Audit Logs</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-[#929AA5] border-b border-white/10">
+            <tr>
+              <th class="pb-3 pr-3">Timestamp</th>
+              <th class="pb-3 pr-3">Actor</th>
+              <th class="pb-3 pr-3">Action</th>
+              <th class="pb-3">IP</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5">
+            {% for log in logs_page %}
+            <tr>
+              <td class="py-2.5 pr-3 text-[#929AA5] whitespace-nowrap">{{ log.created_at|date:"M d H:i:s" }}</td>
+              <td class="py-2.5 pr-3 font-medium">{{ log.actor.email|default:"System" }}</td>
+              <td class="py-2.5 pr-3"><span class="badge-lime text-[10px]">{{ log.action }}</span></td>
+              <td class="py-2.5 font-mono text-[#929AA5]">{{ log.ip_address|default:"-" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="py-6 text-center text-[#929AA5]">No audit events recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% include "components/pagination.html" with page_obj=logs_page %}
+    </div>
+  </div>
+</div>
+{% endblock %}

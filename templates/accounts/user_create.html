@@ -1,0 +1,29 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Create Account — Offenso QuizPulse Admin{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-xl space-y-6">
+  <div>
+    <a href="{% url 'accounts:user_list' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Directory</a>
+    <h1 class="text-2xl font-bold mt-1">Create <span class="text-[#B6FF00]">Administrator / User</span></h1>
+  </div>
+  <div class="glass-card p-6">
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      {% for field in form %}
+        <div>
+          <label class="block text-xs text-[#929AA5] mb-1">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="text-xs text-red-400 mt-1">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn-lime w-full">Create Account</button>
+    </form>
+  </div>
+</div>
+<script>
+  document.querySelectorAll('form input, form select').forEach(el => {
+    if (!el.classList.contains('btn-lime')) el.classList.add('input-dark');
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Live Arena: {{ session.quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10"
+     x-data="liveQuizArena({
+       sessionId: '{{ session.id }}',
+       leaderboardUrl: '{% url 'leaderboard:session_leaderboard' session.id %}'
+     })"
+     x-init="init()">
+
+  <!-- Top Arena Status Bar -->
+  <div class="glass-card p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2 text-xs text-[#929AA5]">
+        <span class="font-mono text-[#B6FF00] font-semibold">{{ session.session_code }}</span>
+        <span>·</span>
+        <span><span x-text="onlineCount"></span> online</span>
+      </div>
+      <h1 class="font-bold text-base sm:text-lg truncate">{{ session.title|default:session.quiz.title }}</h1>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <!-- Connection Indicator -->
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border"
+           :class="{
+             'bg-[#B6FF00]/10 border-[#B6FF00]/30 text-[#B6FF00]': connStatus === 'connected',
+             'bg-amber-500/10 border-amber-500/30 text-amber-300': connStatus === 'connecting' || connStatus === 'reconnecting',
+             'bg-red-500/10 border-red-500/30 text-red-300': connStatus === 'kicked'
+           }">
+        <span class="w-2 h-2 rounded-full"
+              :class="{
+                'bg-[#B6FF00] animate-pulse': connStatus === 'connected',
+                'bg-amber-400 animate-ping': connStatus !== 'connected'
+              }"></span>
+        <span x-text="connStatus === 'connected' ? 'Live Sync' : (connStatus === 'kicked' ? 'Removed' : 'Reconnecting...')"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kicked Screen -->
+  <template x-if="connStatus === 'kicked'">
+    <div class="glass-card p-10 text-center space-y-4 border-red-500/30">
+      <h2 class="text-2xl font-bold text-red-300">Session Access Ended</h2>
+      <p class="text-sm text-[#929AA5]" x-text="kickedReason"></p>
+      <a href="{% url 'participants:dashboard' %}" class="btn-ghost inline-flex">Return to Dashboard</a>
+    </div>
+  </template>
+
+  <!-- Waiting Room -->
+  <template x-if="connStatus !== 'kicked' && status === 'WAITING'">
+    <div class="glass-card p-8 sm:p-14 text-center space-y-6 border-[#B6FF00]/20">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-[#B6FF00]/15 border border-[#B6FF00]/30 flex items-center justify-center">
+        <span class="w-4 h-4 rounded-full bg-[#B6FF00] animate-ping"></span>
+      </div>
+      <div class="space-y-2">
+        <span class="badge-lime">Waiting Room</span>
+        <h2 class="text-3xl font-extrabold">Get Ready, <span class="text-[#B6FF00]">{{ user.first_name }}</span>!</h2>
+        <p class="text-sm text-[#929AA5] max-w-md mx-auto">
+          You are connected and synchronized. The host will start Question 1 shortly. Keep this screen open.
+        </p>
+      </div>
+      <div class="inline-flex items-center gap-6 px-6 py-3 rounded-2xl bg-white/[0.03] border border-white/10 text-sm">
+        <div>
+          <span class="text-xs text-[#929AA5] block">Participants Ready</span>
+          <span class="font-bold text-xl text-[#B6FF00]" x-text="onlineCount"></span>
+        </div>
+        <div class="h-8 w-px bg-white/10"></div>
+        <div>
+          <span class="text-xs text-[#929AA5] block">Total Questions</span>
+          <span class="font-bold text-xl">{{ session.total_questions_count }}</span>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Active / Paused Question Interface -->
+  <template x-if="connStatus !== 'kicked' && (status === 'ACTIVE' || status === 'PAUSED') && question">
+    <div class="space-y-5">
+      <!-- Paused Notice -->
+      <div x-show="status === 'PAUSED'" class="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-sm font-semibold text-center">
+        Quiz Paused by Host — Waiting to resume...
+      </div>
+
+      <!-- Progress & Server-Synchronized Countdown -->
+      <div class="glass-card p-5 space-y-3">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="badge-lime">Question <span x-text="question.number"></span> of <span x-text="question.total_questions"></span></span>
+            <span class="badge-muted" x-text="question.question_type_display"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[#929AA5]">Time Left</span>
+            <span class="font-mono text-2xl font-extrabold px-3 py-1 rounded-xl border"
+                  :class="remainingSec <= 5 ? 'text-red-400 border-red-500/40 bg-red-500/10 animate-pulse' : 'text-[#B6FF00] border-[#B6FF00]/30 bg-[#B6FF00]/10'"
+                  x-text="remainingSec + 's'"></span>
+          </div>
+        </div>
+        <!-- Animated Timer Progress Bar -->
+        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div class="h-full transition-all duration-200 rounded-full"
+               :class="remainingSec <= 5 ? 'bg-red-500' : 'bg-[#B6FF00]'"
+               :style="`width: ${timerPct}%`"></div>
+        </div>
+      </div>
+
+      <!-- Question Card -->
+      <div class="glass-card p-6 sm:p-8 space-y-6">
+        <div class="flex items-center justify-between text-xs text-[#929AA5]">
+          <span>Worth <strong class="text-[#F5F7FA]" x-text="question.marks"></strong> pts</span>
+          <template x-if="question.negative_marks > 0">
+            <span class="text-amber-300">Penalty: -<span x-text="question.negative_marks"></span> pts</span>
+          </template>
+        </div>
+
+        <h2 class="text-xl sm:text-2xl font-bold leading-snug text-[#F5F7FA]" x-text="question.text"></h2>
+
+        <template x-if="question.image_url">
+          <div class="rounded-2xl overflow-hidden border border-white/10 bg-black/40 max-h-80 flex justify-center">
+            <img :src="question.image_url" alt="Question illustration" class="max-h-80 object-contain" />
+          </div>
+        </template>
+
+        <!-- Option-based Questions -->
+        <template x-if="usesOptions()">
+          <div class="space-y-3">
+            <template x-for="(opt, idx) in question.options" :key="opt.id">
+              <button type="button"
+                      @click="toggleOption(opt.id)"
+                      :disabled="isInputLocked()"
+                      class="quiz-option"
+                      :class="{
+                        'quiz-option-selected': isOptionSelected(opt.id) && !reveal,
+                        'border-emerald-400 bg-emerald-500/15': reveal && isCorrectOption(opt.id),
+                        'border-red-500/50 bg-red-500/10 opacity-75': reveal && isOptionSelected(opt.id) && !isCorrectOption(opt.id),
+                        'opacity-70 cursor-not-allowed': isInputLocked() && !isOptionSelected(opt.id) && !reveal
+                      }">
+                <span class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center font-bold text-xs border"
+                      :class="isOptionSelected(opt.id) ? 'bg-[#B6FF00] text-[#080B10] border-[#B6FF00]' : 'bg-white/5 text-[#929AA5] border-white/15'"
+                      x-text="String.fromCharCode(65 + idx)"></span>
+                <span class="text-sm sm:text-base font-medium flex-1" x-text="opt.text"></span>
+                <template x-if="reveal && isCorrectOption(opt.id)">
+                  <span class="badge-lime text-[11px]">Correct</span>
+                </template>
+              </button>
+            </template>
+          </div>
+        </template>
+
+        <!-- Text / Fill-Blank / Numerical Inputs -->
+        <template x-if="!usesOptions()">
+          <div class="space-y-2">
+            <label class="block text-xs text-[#929AA5]">Your Answer</label>
+            <input :type="question.question_type === 'NUMERICAL' ? 'number' : 'text'"
+                   step="any"
+                   x-model="textAnswer"
+                   :disabled="isInputLocked()"
+                   placeholder="Type your answer here..."
+                   class="input-dark text-base py-4" />
+          </div>
+        </template>
+
+        <!-- Alerts & Feedback -->
+        <div x-show="ackMessage" class="p-4 rounded-xl bg-[#B6FF00]/10 border border-[#B6FF00]/35 text-[#B6FF00] text-sm font-medium" x-text="ackMessage"></div>
+        <div x-show="errorMessage" class="p-4 rounded-xl bg-red-500/10 border border-red-500/35 text-red-300 text-sm" x-text="errorMessage"></div>
+        <div x-show="remainingSec <= 0 && !submitted && status === 'ACTIVE' && !reveal" class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+          Time expired! Waiting for the host to advance...
+        </div>
+
+        <!-- Reveal Explanation Banner (only when host reveals) -->
+        <template x-if="reveal">
+          <div class="p-5 rounded-2xl bg-[#111820] border border-[#B6FF00]/35 space-y-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#B6FF00]">Answer Revealed</p>
+            <template x-if="reveal.correct_answer_text">
+              <p class="text-sm">Accepted Answer: <strong class="text-[#B6FF00]" x-text="reveal.correct_answer_text"></strong></p>
+            </template>
+            <template x-if="reveal.explanation">
+              <p class="text-sm text-[#929AA5]" x-text="reveal.explanation"></p>
+            </template>
+          </div>
+        </template>
+
+        <!-- Submit Button -->
+        <div class="flex items-center justify-end pt-2">
+          <button type="button"
+                  @click="submitAnswer()"
+                  :disabled="!canSubmit()"
+                  class="btn-lime w-full sm:w-auto px-8 py-3.5 text-base">
+            <span x-text="submitted && !allowAnswerChange ? 'Answer Locked' : 'Submit Answer'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Completed Screen -->
+  <template x-if="connStatus !== 'kicked' && status === 'COMPLETED'">
+    <div class="glass-card p-8 sm:p-12 text-center space-y-6 border-[#B6FF00]/30">
+      <span class="badge-lime">Quiz Completed</span>
+      <h2 class="text-3xl sm:text-4xl font-extrabold">Final <span class="text-[#B6FF00]">Standings</span> Ready</h2>
+      <p class="text-sm text-[#929AA5]">All scores have been verified and ranked on the official leaderboard.</p>
+
+      <template x-if="leaderboard.length > 0">
+        <div class="max-w-lg mx-auto space-y-2 text-left pt-2">
+          <template x-for="row in leaderboard.slice(0, 5)" :key="row.user_id">
+            <div class="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-7 h-7 rounded-lg bg-[#B6FF00]/15 text-[#B6FF00] font-bold text-xs flex items-center justify-center" x-text="'#' + row.rank"></span>
+                <div>
+                  <p class="font-semibold text-sm" x-text="row.name"></p>
+                  <p class="text-xs text-[#929AA5]" x-text="row.place"></p>
+                </div>
+              </div>
+              <span class="font-mono font-bold text-[#B6FF00]" x-text="row.score + ' pts'"></span>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <div class="flex flex-wrap justify-center gap-4 pt-4">
+        <a :href="leaderboardUrl" class="btn-lime px-7 py-3">View Full Podium &amp; Leaderboard</a>
+        <a href="{% url 'participants:dashboard' %}" class="btn-ghost px-6 py-3">Back to Dashboard</a>
+      </div>
+    </div>
+  </template>
+</div>
+
+<script src="{% static 'js/live_quiz.js' %}"></script>
+{% endblock %}

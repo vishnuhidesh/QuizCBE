@@ -1,0 +1,599 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{{ quiz.title }} — Self-Paced Exam — Offenso QuizPulse</title>
+  <link rel="icon" type="image/png" href="{% static 'img/offenso-logo.png' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}" />
+  <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+</head>
+<body class="min-h-screen bg-[#080B10] text-[#F5F7FA] bg-grid-pattern bg-radial-lime flex flex-col antialiased selection:bg-[#B6FF00] selection:text-[#080B10]">
+
+  {{ payload|json_script:"self-paced-payload" }}
+
+  <div x-data="selfPacedExamApp()" x-init="init()" class="min-h-screen flex flex-col">
+    <!-- Sticky Exam Header -->
+    <header class="sticky top-0 z-40 border-b border-white/10 bg-[#080B10]/90 backdrop-blur-xl">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="{% static 'img/offenso-logo.png' %}" alt="Offenso QuizPulse" class="w-8 h-8 object-contain shrink-0" />
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold truncate" x-text="quizTitle"></h1>
+            <p class="text-[11px] text-[#929AA5]">
+              Question <span class="text-[#F5F7FA] font-semibold" x-text="currentIndex + 1"></span> of <span x-text="questions.length"></span>
+              <span class="mx-1.5">·</span>
+              <span x-text="saveStatusText" :class="saveStatusClass"></span>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Timer / Untimed Badge -->
+          <template x-if="isTimed">
+            <div class="px-3 py-1.5 rounded-xl border font-mono text-sm font-bold flex items-center gap-2 transition-colors"
+                 :class="remainingSec <= 60 ? 'bg-red-500/15 border-red-500/40 text-red-300 animate-pulse' : 'bg-[#111820] border-white/15 text-[#B6FF00]'">
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span x-text="formattedTimer"></span>
+            </div>
+          </template>
+          <template x-if="!isTimed">
+            <span class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold">
+              Untimed
+            </span>
+          </template>
+
+          <!-- Mobile Palette Toggle -->
+          <button type="button" @click="mobilePaletteOpen = !mobilePaletteOpen"
+                  class="lg:hidden btn-ghost py-2 px-3 text-xs">
+            Palette
+          </button>
+
+          <!-- Submit Quiz Button -->
+          <button type="button"
+                  @click="openSubmitModal()"
+                  :disabled="!canSubmitNow || submitting"
+                  :title="(!canSubmitNow) ? 'Early submission is disabled until the timer finishes' : 'Submit Quiz'"
+                  class="btn-lime py-2 px-4 text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+            <span x-show="!submitting">Submit Quiz</span>
+            <span x-show="submitting">Submitting...</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thin Progress Bar -->
+      <div class="h-1 w-full bg-white/5">
+        <div class="h-full bg-[#B6FF00] transition-all duration-300"
+             :style="'width: ' + (questions.length ? ((answeredCount / questions.length) * 100) : 0) + '%'"></div>
+      </div>
+    </header>
+
+    <!-- Expired Banner -->
+    <div x-show="expiredBanner" x-cloak class="bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-xs sm:text-sm px-4 py-2.5 text-center font-medium">
+      Time has expired. Automatically submitting your saved answers...
+    </div>
+
+    <!-- Main Exam Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="grid lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left: Active Question Area -->
+        <section class="lg:col-span-8 glass-card p-5 sm:p-8 space-y-6">
+          <template x-if="currentQuestion">
+            <div class="space-y-6">
+              <!-- Question Meta Row -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="badge-lime text-xs">
+                    Question <span x-text="currentQuestion.number"></span> / <span x-text="questions.length"></span>
+                  </span>
+                  <span class="badge-muted text-xs" x-text="currentQuestion.question_type_display"></span>
+                  <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#929AA5]">
+                    +<span x-text="currentQuestion.marks"></span> mark<span x-show="currentQuestion.marks != 1">s</span>
+                    <template x-if="currentQuestion.negative_marks > 0">
+                      <span class="text-amber-300"> / -<span x-text="currentQuestion.negative_marks"></span></span>
+                    </template>
+                  </span>
+                </div>
+
+                <button type="button"
+                        @click="toggleMarkForReview()"
+                        :disabled="locked"
+                        class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors flex items-center gap-1.5"
+                        :class="currentQuestion.is_marked_for_review ? 'bg-amber-500/20 border-amber-400/50 text-amber-300' : 'bg-white/5 border-white/10 text-[#929AA5] hover:text-[#F5F7FA]'">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                  </svg>
+                  <span x-text="currentQuestion.is_marked_for_review ? 'Marked for Review' : 'Mark for Review'"></span>
+                </button>
+              </div>
+
+              <!-- Question Prompt -->
+              <div class="space-y-4">
+                <p class="text-lg sm:text-xl font-semibold leading-relaxed text-[#F5F7FA] whitespace-pre-line"
+                   x-text="currentQuestion.text"></p>
+                <template x-if="currentQuestion.image_url">
+                  <div class="rounded-2xl overflow-hidden border border-white/10 bg-[#080B10]/60 p-2 inline-block max-w-full">
+                    <img :src="currentQuestion.image_url" alt="Question illustration" class="max-h-72 rounded-xl object-contain" />
+                  </div>
+                </template>
+              </div>
+
+              <!-- Option-Based Question Types (Single MCQ / Multi MCQ / True-False / Image with Options) -->
+              <template x-if="isOptionQuestion(currentQuestion)">
+                <div class="space-y-3">
+                  <p class="text-xs text-[#929AA5]" x-show="currentQuestion.question_type === 'MULTI_MCQ'">
+                    Select all applicable options.
+                  </p>
+                  <div class="grid gap-3">
+                    <template x-for="(opt, oIdx) in currentQuestion.options" :key="opt.id">
+                      <button type="button"
+                              @click="toggleOption(opt.id)"
+                              :disabled="locked"
+                              class="w-full text-left p-4 rounded-2xl border transition-all flex items-start gap-3.5 group"
+                              :class="isOptionSelected(opt.id)
+                                ? 'bg-[#B6FF00]/12 border-[#B6FF00] text-[#F5F7FA] shadow-[0_0_20px_rgba(182,255,0,0.08)]'
+                                : 'bg-[#111820]/70 border-white/10 text-[#F5F7FA] hover:border-white/25 hover:bg-white/5'">
+                        <span class="w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                              :class="isOptionSelected(opt.id)
+                                ? 'bg-[#B6FF00] border-[#B6FF00] text-[#080B10]'
+                                : 'bg-[#080B10] border-white/20 text-[#929AA5] group-hover:border-white/40'"
+                              x-text="optionLetter(oIdx)"></span>
+                        <div class="flex-1 min-w-0 space-y-2">
+                          <span class="block text-sm sm:text-base font-medium leading-snug" x-text="opt.text"></span>
+                          <template x-if="opt.image_url">
+                            <img :src="opt.image_url" alt="Option illustration" class="max-h-40 rounded-lg border border-white/10 object-contain" />
+                          </template>
+                        </div>
+                      </button>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <!-- Text / Fill-in-Blank / Numerical Input -->
+              <template x-if="!isOptionQuestion(currentQuestion)">
+                <div class="space-y-2">
+                  <label class="block text-xs text-[#929AA5]">
+                    <span x-show="currentQuestion.question_type === 'NUMERICAL'">Enter a numerical value</span>
+                    <span x-show="currentQuestion.question_type !== 'NUMERICAL'">Enter your answer</span>
+                  </label>
+                  <input :type="currentQuestion.question_type === 'NUMERICAL' ? 'text' : 'text'"
+                         inputmode="text"
+                         x-model="currentQuestion.text_answer"
+                         @input="scheduleTextSave()"
+                         @blur="flushCurrentSave()"
+                         :disabled="locked"
+                         placeholder="Type your answer here..."
+                         class="input-dark text-base py-3.5" />
+                </div>
+              </template>
+
+              <!-- Navigation Controls -->
+              <div class="pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button type="button"
+                          @click="goTo(currentIndex - 1)"
+                          :disabled="currentIndex === 0 || locked"
+                          class="btn-ghost py-2.5 px-4 text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                    &larr; Previous
+                  </button>
+                  <button type="button"
+                          @click="clearResponse()"
+                          :disabled="locked || (!currentQuestion.is_answered && !currentQuestion.text_answer && currentQuestion.selected_option_ids.length === 0)"
+                          class="btn-ghost py-2.5 px-4 text-xs sm:text-sm text-[#929AA5] disabled:opacity-40 disabled:cursor-not-allowed">
+                    Clear Answer
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button type="button"
+                          @click="markAndNext()"
+                          :disabled="locked"
+                          class="btn-ghost py-2.5 px-4 text-xs sm:text-sm border-amber-500/30 text-amber-300 hover:bg-amber-500/10">
+                    Review &amp; Next
+                  </button>
+                  <template x-if="currentIndex < questions.length - 1">
+                    <button type="button"
+                            @click="goTo(currentIndex + 1)"
+                            :disabled="locked"
+                            class="btn-lime py-2.5 px-6 text-xs sm:text-sm">
+                      Next &rarr;
+                    </button>
+                  </template>
+                  <template x-if="currentIndex === questions.length - 1 && canSubmitNow">
+                    <button type="button"
+                            @click="openSubmitModal()"
+                            :disabled="locked"
+                            class="btn-lime py-2.5 px-6 text-xs sm:text-sm">
+                      Finish &amp; Submit
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <!-- Right: Question Navigator / Palette -->
+        <aside class="lg:col-span-4 glass-card p-5 sm:p-6 space-y-5"
+               :class="mobilePaletteOpen ? 'block' : 'hidden lg:block'">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-[#F5F7FA]">Question Palette</h2>
+            <span class="text-xs text-[#929AA5]"><span class="text-[#B6FF00] font-semibold" x-text="answeredCount"></span>/<span x-text="questions.length"></span> Answered</span>
+          </div>
+
+          <!-- Status Counters -->
+          <div class="grid grid-cols-3 gap-2 text-center text-xs">
+            <div class="p-2.5 rounded-xl bg-[#B6FF00]/10 border border-[#B6FF00]/30">
+              <div class="font-bold text-base text-[#B6FF00]" x-text="answeredCount"></div>
+              <div class="text-[11px] text-[#929AA5]">Answered</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+              <div class="font-bold text-base text-amber-300" x-text="markedCount"></div>
+              <div class="text-[11px] text-[#929AA5]">Review</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+              <div class="font-bold text-base text-[#F5F7FA]" x-text="unansweredCount"></div>
+              <div class="text-[11px] text-[#929AA5]">Unanswered</div>
+            </div>
+          </div>
+
+          <!-- Question Number Grid -->
+          <div class="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2">
+            <template x-for="(q, idx) in questions" :key="q.id">
+              <button type="button"
+                      @click="goTo(idx); mobilePaletteOpen = false"
+                      class="relative h-10 rounded-xl border text-xs font-bold transition-all flex items-center justify-center"
+                      :class="paletteButtonClass(q, idx)">
+                <span x-text="q.number"></span>
+                <span x-show="q.is_marked_for_review"
+                      class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-[#080B10]"></span>
+              </button>
+            </template>
+          </div>
+
+          <!-- Legend -->
+          <div class="pt-4 border-t border-white/10 space-y-2 text-xs text-[#929AA5]">
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 rounded bg-[#B6FF00] inline-block"></span>
+              <span>Answered</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 rounded bg-amber-500/30 border border-amber-400 inline-block"></span>
+              <span>Marked for Review (dot indicates flagged)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 rounded bg-[#080B10] border border-white/20 inline-block"></span>
+              <span>Not Answered</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 rounded border-2 border-white inline-block"></span>
+              <span>Current Question</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Submit Confirmation Modal -->
+    <div x-show="confirmModalOpen" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+      <div @click.outside="if (!submitting) confirmModalOpen = false"
+           class="glass-card max-w-md w-full p-6 sm:p-7 space-y-5 border-[#B6FF00]/30">
+        <div>
+          <h3 class="text-xl font-bold">Submit Self-Paced Quiz?</h3>
+          <p class="text-sm text-[#929AA5] mt-1">
+            Once submitted, your answers are final and cannot be changed.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center text-xs">
+          <div class="p-3 rounded-xl bg-[#B6FF00]/10 border border-[#B6FF00]/30">
+            <div class="text-lg font-bold text-[#B6FF00]" x-text="answeredCount"></div>
+            <div class="text-[#929AA5]">Answered</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <div class="text-lg font-bold text-amber-300" x-text="markedCount"></div>
+            <div class="text-[#929AA5]">Marked</div>
+          </div>
+          <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+            <div class="text-lg font-bold text-[#F5F7FA]" x-text="unansweredCount"></div>
+            <div class="text-[#929AA5]">Unanswered</div>
+          </div>
+        </div>
+
+        <p x-show="unansweredCount > 0" class="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl p-3">
+          You still have <strong x-text="unansweredCount"></strong> unanswered question<span x-show="unansweredCount !== 1">s</span>.
+        </p>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" @click="confirmModalOpen = false" :disabled="submitting" class="btn-ghost py-2.5 px-4 text-xs sm:text-sm">
+            Return to Quiz
+          </button>
+          <button type="button" @click="submitAttempt(false)" :disabled="submitting" class="btn-lime py-2.5 px-5 text-xs sm:text-sm">
+            <span x-show="!submitting">Confirm Submit</span>
+            <span x-show="submitting">Submitting...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.selfPacedExamApp = function () {
+      const payloadEl = document.getElementById('self-paced-payload');
+      const payload = JSON.parse(payloadEl ? payloadEl.textContent : '{}');
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const saveUrl = "{% url 'quizzes:self_paced_save' attempt.id %}";
+      const submitUrl = "{% url 'quizzes:self_paced_submit' attempt.id %}";
+      const resultUrl = "{% url 'quizzes:self_paced_result' attempt.id %}";
+
+      return {
+        quizTitle: payload.quiz_title || 'Self-Paced Quiz',
+        isTimed: !!payload.is_timed,
+        allowEarlySubmit: payload.allow_early_submit !== false,
+        deadlineMs: payload.deadline_at_ms || null,
+        clockOffsetMs: (payload.server_time_ms || Date.now()) - Date.now(),
+        questions: payload.questions || [],
+        currentIndex: 0,
+        remainingSec: 0,
+        timerHandle: null,
+        textSaveTimer: null,
+        pendingSavePromise: Promise.resolve(),
+        dirtyIndex: null,
+        saveState: 'saved',
+        confirmModalOpen: false,
+        mobilePaletteOpen: false,
+        submitting: false,
+        locked: false,
+        expiredBanner: false,
+
+        init() {
+          if (this.isTimed && this.deadlineMs) {
+            this.updateCountdown();
+            this.timerHandle = setInterval(() => this.updateCountdown(), 500);
+          }
+        },
+
+        get currentQuestion() {
+          return this.questions[this.currentIndex] || null;
+        },
+
+        get answeredCount() {
+          return this.questions.filter(q => q.is_answered).length;
+        },
+
+        get markedCount() {
+          return this.questions.filter(q => q.is_marked_for_review).length;
+        },
+
+        get unansweredCount() {
+          return this.questions.length - this.answeredCount;
+        },
+
+        get canSubmitNow() {
+          if (!this.isTimed) return true;
+          return this.allowEarlySubmit || this.remainingSec <= 0;
+        },
+
+        get formattedTimer() {
+          const sec = Math.max(0, this.remainingSec);
+          const hrs = Math.floor(sec / 3600);
+          const mins = Math.floor((sec % 3600) / 60);
+          const rem = sec % 60;
+          const pad = n => String(n).padStart(2, '0');
+          return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(rem)}` : `${pad(mins)}:${pad(rem)}`;
+        },
+
+        get saveStatusText() {
+          if (this.saveState === 'saving') return 'Saving...';
+          if (this.saveState === 'error') return 'Save failed (retrying)';
+          return 'All changes saved';
+        },
+
+        get saveStatusClass() {
+          if (this.saveState === 'saving') return 'text-amber-300';
+          if (this.saveState === 'error') return 'text-red-400';
+          return 'text-[#B6FF00]';
+        },
+
+        updateCountdown() {
+          if (!this.deadlineMs) return;
+          const serverNow = Date.now() + this.clockOffsetMs;
+          const diff = Math.max(0, Math.ceil((this.deadlineMs - serverNow) / 1000));
+          this.remainingSec = diff;
+          if (diff <= 0 && !this.locked) {
+            clearInterval(this.timerHandle);
+            this.expiredBanner = true;
+            this.locked = true;
+            this.submitAttempt(true);
+          }
+        },
+
+        isOptionQuestion(q) {
+          if (!q) return false;
+          if (q.question_type === 'IMAGE_BASED') {
+            return Array.isArray(q.options) && q.options.length > 0;
+          }
+          return ['SINGLE_MCQ', 'MULTI_MCQ', 'TRUE_FALSE'].includes(q.question_type);
+        },
+
+        optionLetter(idx) {
+          return String.fromCharCode(65 + idx);
+        },
+
+        isOptionSelected(optId) {
+          if (!this.currentQuestion) return false;
+          return (this.currentQuestion.selected_option_ids || []).includes(optId);
+        },
+
+        paletteButtonClass(q, idx) {
+          const isCurrent = idx === this.currentIndex;
+          let cls = '';
+          if (q.is_answered) {
+            cls = 'bg-[#B6FF00]/20 border-[#B6FF00]/60 text-[#B6FF00]';
+          } else if (q.is_marked_for_review) {
+            cls = 'bg-amber-500/15 border-amber-400/50 text-amber-300';
+          } else {
+            cls = 'bg-[#080B10]/80 border-white/15 text-[#929AA5] hover:border-white/35 hover:text-[#F5F7FA]';
+          }
+          if (isCurrent) {
+            cls += ' ring-2 ring-white ring-offset-2 ring-offset-[#111820]';
+          }
+          return cls;
+        },
+
+        toggleOption(optId) {
+          if (this.locked || !this.currentQuestion) return;
+          const q = this.currentQuestion;
+          if (q.question_type === 'MULTI_MCQ') {
+            const exists = q.selected_option_ids.includes(optId);
+            q.selected_option_ids = exists
+              ? q.selected_option_ids.filter(id => id !== optId)
+              : [...q.selected_option_ids, optId];
+          } else {
+            q.selected_option_ids = [optId];
+          }
+          q.is_answered = q.selected_option_ids.length > 0;
+          this.saveQuestion(this.currentIndex);
+        },
+
+        scheduleTextSave() {
+          if (this.locked || !this.currentQuestion) return;
+          const idx = this.currentIndex;
+          const q = this.questions[idx];
+          q.is_answered = (q.text_answer || '').trim().length > 0;
+          this.dirtyIndex = idx;
+          clearTimeout(this.textSaveTimer);
+          this.textSaveTimer = setTimeout(() => {
+            this.dirtyIndex = null;
+            this.saveQuestion(idx);
+          }, 400);
+        },
+
+        async flushCurrentSave() {
+          clearTimeout(this.textSaveTimer);
+          if (this.dirtyIndex !== null) {
+            const idx = this.dirtyIndex;
+            this.dirtyIndex = null;
+            await this.saveQuestion(idx);
+          }
+        },
+
+        async clearResponse() {
+          if (this.locked || !this.currentQuestion) return;
+          clearTimeout(this.textSaveTimer);
+          this.dirtyIndex = null;
+          const q = this.currentQuestion;
+          q.selected_option_ids = [];
+          q.text_answer = '';
+          q.is_answered = false;
+          await this.saveQuestion(this.currentIndex);
+        },
+
+        async toggleMarkForReview() {
+          if (this.locked || !this.currentQuestion) return;
+          this.currentQuestion.is_marked_for_review = !this.currentQuestion.is_marked_for_review;
+          await this.saveQuestion(this.currentIndex);
+        },
+
+        async markAndNext() {
+          if (this.locked || !this.currentQuestion) return;
+          this.currentQuestion.is_marked_for_review = true;
+          await this.saveQuestion(this.currentIndex);
+          if (this.currentIndex < this.questions.length - 1) {
+            this.currentIndex += 1;
+          }
+        },
+
+        async goTo(newIndex) {
+          if (newIndex < 0 || newIndex >= this.questions.length) return;
+          await this.flushCurrentSave();
+          this.currentIndex = newIndex;
+        },
+
+        saveQuestion(idx) {
+          const q = this.questions[idx];
+          if (!q) return Promise.resolve();
+          this.saveState = 'saving';
+          const req = fetch(saveUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+              'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({
+              question_id: q.id,
+              selected_option_ids: q.selected_option_ids,
+              text_answer: q.text_answer,
+              is_marked_for_review: q.is_marked_for_review,
+            }),
+          })
+            .then(r => r.json())
+            .then(data => {
+              if (data.completed && data.redirect_url) {
+                window.location.href = data.redirect_url;
+                return;
+              }
+              if (data.ok) {
+                q.is_answered = !!data.is_answered;
+                q.is_marked_for_review = !!data.is_marked_for_review;
+                this.saveState = 'saved';
+              } else {
+                this.saveState = 'error';
+              }
+            })
+            .catch(() => {
+              this.saveState = 'error';
+            });
+          this.pendingSavePromise = req;
+          return req;
+        },
+
+        async openSubmitModal() {
+          if (!this.canSubmitNow) return;
+          await this.flushCurrentSave();
+          this.confirmModalOpen = true;
+        },
+
+        async submitAttempt(autoSubmitted) {
+          if (this.submitting) return;
+          this.submitting = true;
+          this.locked = true;
+          await this.flushCurrentSave();
+          await this.pendingSavePromise;
+
+          try {
+            const resp = await fetch(submitUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+              },
+              body: JSON.stringify({ auto_submitted: !!autoSubmitted }),
+            });
+            const data = await resp.json();
+            if (data.ok && data.redirect_url) {
+              window.location.href = data.redirect_url;
+              return;
+            }
+            window.location.href = resultUrl;
+          } catch (err) {
+            window.location.href = resultUrl;
+          }
+        },
+      };
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{% if is_edit %}Edit Quiz{% else %}Create Quiz{% endif %} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-4xl space-y-6">
+  <div>
+    <a href="{% url 'quizzes:manage_list' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Manage Quizzes</a>
+    <h1 class="text-2xl sm:text-3xl font-bold mt-1">{% if is_edit %}Edit{% else %}Create{% endif %} <span class="text-[#B6FF00]">Quiz</span></h1>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="glass-card p-6 sm:p-8 space-y-6">
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+        Please correct the highlighted fields below.
+      </div>
+    {% endif %}
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div class="sm:col-span-2">
+        <label class="block text-xs text-[#929AA5] mb-1.5">Quiz Title *</label>
+        {{ form.title }}
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs text-[#929AA5] mb-1.5">Description</label>
+        {{ form.description }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Quiz Mode *</label>
+        {{ form.quiz_mode }}
+        <p class="text-[11px] text-[#929AA5] mt-1">Host-Managed runs live with a host; Self-Paced lets participants start and navigate independently.</p>
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Category</label>
+        {{ form.category }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Difficulty</label>
+        {{ form.difficulty }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Status</label>
+        {{ form.status }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Visibility</label>
+        {{ form.visibility }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Unique Join Code (blank = auto)</label>
+        {{ form.join_code }}
+        {% if form.join_code.errors %}<p class="text-xs text-red-400 mt-1">{{ form.join_code.errors.0 }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Duration (Minutes, when timed)</label>
+        {{ form.max_duration_minutes }}
+        {% if form.max_duration_minutes.errors %}<p class="text-xs text-red-400 mt-1">{{ form.max_duration_minutes.errors.0 }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Scheduled Start Time (UTC)</label>
+        {{ form.scheduled_start_time }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Max Participants (optional)</label>
+        {{ form.max_participants }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Available From (UTC, Self-Paced)</label>
+        {{ form.available_from }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Available Until (UTC, Self-Paced)</label>
+        {{ form.available_until }}
+        {% if form.available_until.errors %}<p class="text-xs text-red-400 mt-1">{{ form.available_until.errors.0 }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Registration Start (UTC)</label>
+        {{ form.registration_start_time }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Registration End (UTC)</label>
+        {{ form.registration_end_time }}
+        {% if form.registration_end_time.errors %}<p class="text-xs text-red-400 mt-1">{{ form.registration_end_time.errors.0 }}</p>{% endif %}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Passing Score</label>
+        {{ form.passing_score }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Max Speed Bonus / Question</label>
+        {{ form.speed_bonus_max }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Unanswered Penalty</label>
+        {{ form.unanswered_penalty }}
+      </div>
+      <div>
+        <label class="block text-xs text-[#929AA5] mb-1.5">Thumbnail Banner</label>
+        {{ form.thumbnail }}
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4 border-t border-white/10 text-sm">
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.randomize_questions }}<span>Randomize Questions</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.randomize_options }}<span>Randomize Options</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.negative_marking_enabled }}<span>Enable Negative Marking</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.speed_bonus_enabled }}<span>Enable Speed Bonus</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.allow_multiple_attempts }}<span>Allow Multiple Attempts</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.instant_result_publication }}<span>Instant Leaderboard</span></label>
+      <label class="flex items-center gap-2.5 cursor-pointer">{{ form.prevent_multiple_active_sessions }}<span>Single Active Tab Policy</span></label>
+    </div>
+
+    <div id="self-paced-options" class="pt-4 border-t border-white/10 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-[#F5F7FA]">Self-Paced Timer &amp; Result Visibility Settings</h2>
+        <span class="badge-lime text-[11px]">Self-Paced Mode</span>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+        <label class="flex items-center gap-2.5 cursor-pointer">{{ form.is_timed }}<span>Timed Quiz (Enforce Duration)</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer">{{ form.allow_early_submit }}<span>Allow Submit Before Timer Expires</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer">{{ form.show_score_after_submit }}<span>Show Score Immediately</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer">{{ form.show_answers_after_submit }}<span>Show Answers &amp; Explanations</span></label>
+        <label class="flex items-center gap-2.5 cursor-pointer">{{ form.release_results_manually }}<span>Hold Results Until Admin Releases</span></label>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+      <a href="{% url 'quizzes:manage_list' %}" class="btn-ghost">Cancel</a>
+      <button type="submit" class="btn-lime px-8">Save Quiz</button>
+    </div>
+  </form>
+</div>
+<script>
+  document.querySelectorAll('form input:not([type="checkbox"]):not([type="file"]), form select, form textarea').forEach(el => {
+    el.classList.add('input-dark');
+  });
+  document.querySelectorAll('form input[type="checkbox"]').forEach(el => {
+    el.classList.add('w-4', 'h-4', 'accent-[#B6FF00]');
+  });
+  (function () {
+    const modeSelect = document.getElementById('id_quiz_mode');
+    const spSection = document.getElementById('self-paced-options');
+    function syncModeUI() {
+      if (!modeSelect || !spSection) return;
+      spSection.classList.toggle('hidden', modeSelect.value !== 'SELF_PACED');
+    }
+    if (modeSelect) {
+      modeSelect.addEventListener('change', syncModeUI);
+      syncModeUI();
+    }
+  })();
+</script>
+{% endblock %}

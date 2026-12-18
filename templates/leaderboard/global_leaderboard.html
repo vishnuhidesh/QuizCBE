@@ -1,0 +1,43 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Hall of Fame — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-bold">Global <span class="text-[#B6FF00]">Hall of Fame</span></h1>
+    <p class="text-sm text-[#929AA5]">Top-performing competitors across all completed events.</p>
+  </div>
+
+  <div class="glass-card p-6 overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="text-xs uppercase text-[#929AA5] border-b border-white/10">
+        <tr>
+          <th class="pb-3 pr-4">Rank</th>
+          <th class="pb-3 pr-4">Participant</th>
+          <th class="pb-3 pr-4">Place</th>
+          <th class="pb-3 pr-4">Quizzes</th>
+          <th class="pb-3 pr-4">Best Score</th>
+          <th class="pb-3 pr-4">Avg Score</th>
+          <th class="pb-3 text-right">Best Rank</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-white/5">
+        {% for u in page_obj %}
+        <tr class="{% if u.id == user.id %}bg-[#B6FF00]/10{% endif %}">
+          <td class="py-3 pr-4 font-mono font-bold text-[#B6FF00]">#{{ forloop.counter|add:page_obj.start_index|add:"-1" }}</td>
+          <td class="py-3 pr-4 font-semibold">{{ u.full_name }}</td>
+          <td class="py-3 pr-4 text-xs text-[#929AA5]">{{ u.place }}</td>
+          <td class="py-3 pr-4">{{ u.profile.total_quizzes_participated }}</td>
+          <td class="py-3 pr-4 font-mono font-bold text-[#B6FF00]">{{ u.profile.highest_score }}</td>
+          <td class="py-3 pr-4 font-mono">{{ u.profile.average_score }}</td>
+          <td class="py-3 text-right font-mono">#{{ u.profile.best_rank|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="py-8 text-center text-[#929AA5]">Complete a quiz to appear on the Hall of Fame.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "components/pagination.html" with page_obj=page_obj %}
+  </div>
+</div>
+{% endblock %}

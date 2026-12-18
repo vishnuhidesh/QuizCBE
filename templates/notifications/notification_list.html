@@ -1,0 +1,40 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Notifications — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="max-w-3xl space-y-6">
+  <div class="flex items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold">Notifications</h1>
+      <p class="text-sm text-[#929AA5]">Live quiz alerts, registration confirmations, and result announcements.</p>
+    </div>
+    <form method="post" action="{% url 'notifications:mark_all_read' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-ghost text-xs">Mark All Read</button>
+    </form>
+  </div>
+
+  <div class="space-y-3">
+    {% for n in page_obj %}
+    <div class="glass-card p-5 flex items-start justify-between gap-4 {% if not n.is_read %}border-[#B6FF00]/35{% endif %}">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          {% if not n.is_read %}<span class="w-2 h-2 rounded-full bg-[#B6FF00]"></span>{% endif %}
+          <span class="badge-muted text-[10px]">{{ n.get_category_display }}</span>
+          <span class="text-xs text-[#929AA5]">{{ n.created_at|timesince }} ago</span>
+        </div>
+        <h3 class="font-bold text-sm">{{ n.title }}</h3>
+        <p class="text-xs text-[#929AA5]">{{ n.message }}</p>
+      </div>
+      <form method="post" action="{% url 'notifications:mark_read' n.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ghost text-xs py-1.5 px-3">Open</button>
+      </form>
+    </div>
+    {% empty %}
+    <div class="glass-card p-8 text-center text-sm text-[#929AA5]">You're all caught up! No notifications.</div>
+    {% endfor %}
+  </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}

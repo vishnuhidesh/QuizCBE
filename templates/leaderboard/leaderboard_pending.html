@@ -1,0 +1,10 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Results Pending — Offenso QuizPulse{% endblock %}
+{% block dashboard_content %}
+<div class="glass-card p-10 text-center space-y-4 max-w-xl mx-auto">
+  <span class="badge-muted">Delayed Publication</span>
+  <h1 class="text-2xl font-bold">Leaderboard Pending Review</h1>
+  <p class="text-sm text-[#929AA5]">Results for <strong>{{ session.quiz.title }}</strong> will be published by the administrator once verification is complete.</p>
+  <a href="{% url 'participants:dashboard' %}" class="btn-lime inline-flex">Return to Dashboard</a>
+</div>
+{% endblock %}

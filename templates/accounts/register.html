@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Create Account — Offenso QuizPulse{% endblock %}
+
+{% block content %}
+<div class="min-h-[82vh] flex items-center justify-center px-4 py-12">
+  <div class="w-full max-w-lg glass-card p-7 sm:p-10 space-y-6">
+    <div class="text-center space-y-2">
+      <img src="{% static 'img/offenso-logo.png' %}" alt="Offenso QuizPulse" class="w-12 h-12 mx-auto object-contain" />
+      <span class="badge-lime">Join the Arena</span>
+      <h1 class="text-3xl font-extrabold tracking-tight">Create Your <span class="text-[#B6FF00]">Account</span></h1>
+      <p class="text-sm text-[#929AA5]">Register in seconds to participate in live competitive quizzes.</p>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+        {% for err in form.non_field_errors %}<p>{{ err }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">First Name *</label>
+          <input type="text" name="first_name" value="{{ form.first_name.value|default:'' }}" placeholder="Alex" class="input-dark" required />
+          {% if form.first_name.errors %}<p class="text-xs text-red-400 mt-1">{{ form.first_name.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Last Name *</label>
+          <input type="text" name="last_name" value="{{ form.last_name.value|default:'' }}" placeholder="Rivera" class="input-dark" required />
+          {% if form.last_name.errors %}<p class="text-xs text-red-400 mt-1">{{ form.last_name.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Email Address *</label>
+        <input type="email" name="email" value="{{ form.email.value|default:'' }}" placeholder="alex@gmail.com" class="input-dark" required />
+        {% if form.email.errors %}<p class="text-xs text-red-400 mt-1">{{ form.email.errors.0 }}</p>{% endif %}
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Phone Number *</label>
+          <input type="tel" name="phone_number" value="{{ form.phone_number.value|default:'' }}" placeholder="+1 555 234 5678" class="input-dark" required />
+          {% if form.phone_number.errors %}<p class="text-xs text-red-400 mt-1">{{ form.phone_number.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Place (City / Town) *</label>
+          <input type="text" name="place" value="{{ form.place.value|default:'' }}" placeholder="San Francisco" class="input-dark" required />
+          {% if form.place.errors %}<p class="text-xs text-red-400 mt-1">{{ form.place.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Password *</label>
+          <input type="password" name="password" placeholder="Min. 8 characters" class="input-dark" required />
+          {% if form.password.errors %}<p class="text-xs text-red-400 mt-1">{{ form.password.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#929AA5] mb-1.5">Confirm Password *</label>
+          <input type="password" name="confirm_password" placeholder="Repeat password" class="input-dark" required />
+          {% if form.confirm_password.errors %}<p class="text-xs text-red-400 mt-1">{{ form.confirm_password.errors.0 }}</p>{% endif %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn-lime w-full py-3.5 text-sm mt-2">Create Participant Account</button>
+    </form>
+
+    <p class="text-center text-xs text-[#929AA5]">
+      Already registered? <a href="{% url 'accounts:login' %}" class="text-[#B6FF00] font-semibold hover:underline">Sign in here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

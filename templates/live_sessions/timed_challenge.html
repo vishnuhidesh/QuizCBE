@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10"
+     x-data="timedChallenge({
+       quizId: {{ quiz.id }},
+       csrfToken: '{{ csrf_token }}',
+       startUrl: '{% url 'live_sessions:timed_start' quiz.id %}',
+       submitUrl: '{% url 'live_sessions:timed_submit' quiz.id %}',
+       advanceUrl: '{% url 'live_sessions:timed_advance' quiz.id %}',
+       leaderboardUrl: '{% url 'leaderboard:session_leaderboard' session.id %}',
+       initialState: {{ initial_state_json|safe }}
+     })"
+     x-init="init()">
+
+  <!-- Top Quiz Header -->
+  <div class="glass-card p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 text-xs text-[#929AA5]">
+        <span class="badge-lime">{{ quiz.category.name|default:"Quiz" }}</span>
+        <span>·</span>
+        <span class="font-mono text-[#B6FF00]">{{ quiz.join_code }}</span>
+      </div>
+      <h1 class="font-bold text-lg sm:text-xl mt-1">{{ quiz.title }}</h1>
+    </div>
+    <a href="{% url 'quizzes:public_detail' quiz.id %}" class="btn-ghost text-xs py-2">Quiz Info</a>
+  </div>
+
+  <!-- Pre-Start Instructions Screen -->
+  <template x-if="stage === 'instructions'">
+    <div class="glass-card p-7 sm:p-10 space-y-6 border-[#B6FF00]/25">
+      <div>
+        <span class="badge-lime mb-2">Before You Begin</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold">{{ quiz.title }}</h2>
+        <p class="text-sm text-[#929AA5] mt-2 leading-relaxed">{{ quiz.description }}</p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+          <span class="text-xs text-[#929AA5] block">Questions</span>
+          <span class="font-bold text-xl">{{ question_count }}</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+          <span class="text-xs text-[#929AA5] block">Time / Question</span>
+          <span class="font-bold text-xl text-[#B6FF00]">{{ time_per_question }}s</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+          <span class="text-xs text-[#929AA5] block">Duration</span>
+          <span class="font-bold text-xl">{{ quiz.max_duration_minutes }} min</span>
+        </div>
+        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+          <span class="text-xs text-[#929AA5] block">Negative Marks</span>
+          <span class="font-bold text-xl">{% if quiz.negative_marking_enabled %}Yes{% else %}None{% endif %}</span>
+        </div>
+      </div>
+
+      <div class="p-5 rounded-2xl bg-[#0D1219] border border-white/10 space-y-2.5 text-sm text-[#929AA5]">
+        <p class="font-semibold text-[#F5F7FA]">Quiz Instructions:</p>
+        <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
+          <li>Questions are presented one at a time with <strong>4 shuffled options</strong>.</li>
+          <li>Each question has a strict server-enforced <strong>{{ time_per_question }}-second countdown</strong>.</li>
+          <li>Once submitted, your answer is locked and cannot be changed.</li>
+          <li>When the timer expires, the quiz automatically advances to the next question (unanswered questions score 0).</li>
+          <li>Correct answers and explanations are revealed <strong>only after completing the entire quiz</strong>.</li>
+        </ul>
+      </div>
+
+      <div x-show="errorMessage" class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-300" x-text="errorMessage"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
+        <a href="{% url 'quizzes:catalog' %}" class="btn-ghost">Back to Quizzes</a>
+        <button type="button" @click="startQuiz()" :disabled="busy" class="btn-lime px-8 py-3.5 text-base">
+          <span x-text="busy ? 'Starting...' : 'Start Quiz'"></span>
+        </button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Active Question Screen -->
+  <template x-if="stage === 'active' && question">
+    <div class="space-y-5">
+      <div class="glass-card p-5 space-y-3">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="badge-lime">Question <span x-text="question.number"></span> of <span x-text="question.total_questions"></span></span>
+            <span class="badge-muted"><span x-text="question.marks"></span> mark</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[#929AA5]">Time Left</span>
+            <span class="font-mono text-2xl font-extrabold px-3 py-1 rounded-xl border"
+                  :class="remainingSec <= 5 ? 'text-red-400 border-red-500/40 bg-red-500/10 animate-pulse' : 'text-[#B6FF00] border-[#B6FF00]/30 bg-[#B6FF00]/10'"
+                  x-text="remainingSec + 's'"></span>
+          </div>
+        </div>
+        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div class="h-full transition-all duration-200 rounded-full"
+               :class="remainingSec <= 5 ? 'bg-red-500' : 'bg-[#B6FF00]'"
+               :style="`width: ${timerPct}%`"></div>
+        </div>
+      </div>
+
+      <div class="glass-card p-6 sm:p-8 space-y-6">
+        <h2 class="text-xl sm:text-2xl font-bold leading-snug text-[#F5F7FA]" x-text="question.text"></h2>
+
+        <div class="space-y-3">
+          <template x-for="(opt, idx) in question.options" :key="opt.id">
+            <button type="button"
+                    @click="selectOption(opt.id)"
+                    :disabled="busy || remainingSec <= 0"
+                    class="quiz-option"
+                    :class="{ 'quiz-option-selected': selectedOptionIds.includes(opt.id) }">
+              <span class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center font-bold text-xs border"
+                    :class="selectedOptionIds.includes(opt.id) ? 'bg-[#B6FF00] text-[#080B10] border-[#B6FF00]' : 'bg-white/5 text-[#929AA5] border-white/15'"
+                    x-text="String.fromCharCode(65 + idx)"></span>
+              <span class="text-sm sm:text-base font-medium flex-1" x-text="opt.text"></span>
+            </button>
+          </template>
+        </div>
+
+        <div x-show="errorMessage" class="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-sm text-red-300" x-text="errorMessage"></div>
+
+        <div class="flex items-center justify-end pt-2">
+          <button type="button"
+                  @click="submitAnswer()"
+                  :disabled="busy || selectedOptionIds.length === 0 || remainingSec <= 0"
+                  class="btn-lime w-full sm:w-auto px-8 py-3.5 text-base">
+            <span x-text="busy ? 'Submitting...' : (question.number === question.total_questions ? 'Submit &amp; Finish' : 'Submit &amp; Next')"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Completion & Full Question Review Screen -->
+  <template x-if="stage === 'completed' && result">
+    <div class="space-y-8">
+      <div class="glass-card p-8 sm:p-10 text-center space-y-6 border-[#B6FF00]/30">
+        <span class="badge-lime">Quiz Completed</span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold">
+          Your Score: <span class="text-[#B6FF00]" x-text="result.score + ' / ' + result.max_score"></span>
+        </h2>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-2xl mx-auto text-sm">
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+            <span class="text-xs text-[#929AA5] block">Correct</span>
+            <span class="text-2xl font-extrabold text-emerald-400" x-text="result.correct_count"></span>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+            <span class="text-xs text-[#929AA5] block">Incorrect</span>
+            <span class="text-2xl font-extrabold text-red-400" x-text="result.incorrect_count"></span>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+            <span class="text-xs text-[#929AA5] block">Unanswered</span>
+            <span class="text-2xl font-extrabold text-amber-300" x-text="result.unanswered_count"></span>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10">
+            <span class="text-xs text-[#929AA5] block">Rank &amp; Time</span>
+            <span class="text-lg font-extrabold text-[#B6FF00]" x-text="(result.rank ? '#' + result.rank : '-') + ' · ' + result.completion_time_sec + 's'"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-4 pt-2">
+          <a :href="leaderboardUrl" class="btn-lime px-7 py-3">View Full Leaderboard &amp; Podium</a>
+          <a href="{% url 'participants:dashboard' %}" class="btn-ghost px-6 py-3">Back to Dashboard</a>
+        </div>
+      </div>
+
+      <!-- Post-Completion Question Review -->
+      <div class="glass-card p-6 sm:p-8 space-y-5">
+        <div>
+          <h3 class="text-xl font-bold">Answer Review &amp; <span class="text-[#B6FF00]">Explanations</span></h3>
+          <p class="text-xs text-[#929AA5]">Review every question, your response, the correct answer, and the explanation.</p>
+        </div>
+
+        <div class="space-y-4">
+          <template x-for="item in result.review" :key="item.number">
+            <div class="p-5 rounded-2xl bg-[#0D1219] border space-y-3"
+                 :class="item.is_correct ? 'border-emerald-500/35' : (item.is_answered ? 'border-red-500/35' : 'border-amber-500/30')">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-[#B6FF00]" x-text="'Q' + item.number"></span>
+                  <span class="badge-muted" x-text="item.category"></span>
+                </div>
+                <span class="font-semibold"
+                      :class="item.is_correct ? 'text-emerald-400' : (item.is_answered ? 'text-red-400' : 'text-amber-300')"
+                      x-text="item.is_correct ? 'Correct (+1)' : (item.is_answered ? 'Incorrect (0)' : 'Unanswered (0)')"></span>
+              </div>
+
+              <p class="font-semibold text-sm sm:text-base text-[#F5F7FA]" x-text="item.text"></p>
+
+              <div class="grid sm:grid-cols-2 gap-2 text-xs">
+                <template x-for="opt in item.options" :key="opt.id">
+                  <div class="p-3 rounded-xl border flex items-center justify-between gap-2"
+                       :class="{
+                         'border-[#B6FF00]/50 bg-[#B6FF00]/10 text-[#F5F7FA]': opt.is_correct,
+                         'border-red-500/45 bg-red-500/10 text-red-200': opt.is_selected && !opt.is_correct,
+                         'border-white/5 bg-white/[0.02] text-[#929AA5]': !opt.is_correct && !opt.is_selected
+                       }">
+                    <span x-text="opt.text"></span>
+                    <span class="shrink-0 font-semibold">
+                      <template x-if="opt.is_correct"><span class="text-[#B6FF00]">Correct</span></template>
+                      <template x-if="opt.is_selected && !opt.is_correct"><span class="text-red-400">Your choice</span></template>
+                    </span>
+                  </div>
+                </template>
+              </div>
+
+              <template x-if="item.explanation">
+                <p class="text-xs text-[#929AA5] pt-2 border-t border-white/10">
+                  <strong class="text-[#B6FF00]">Explanation:</strong> <span x-text="item.explanation"></span>
+                </p>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
+
+<script>
+function timedChallenge(cfg) {
+  return {
+    stage: "instructions",
+    question: null,
+    result: null,
+    selectedOptionIds: [],
+    busy: false,
+    errorMessage: "",
+    serverOffsetMs: 0,
+    startedAtMs: null,
+    deadlineAtMs: null,
+    remainingSec: 20,
+    timerPct: 100,
+    timerHandle: null,
+    advancingTimeout: false,
+
+    init() {
+      if (cfg.initialState) {
+        this.applyState(cfg.initialState);
+      }
+      this.timerHandle = setInterval(() => this.tick(), 200);
+    },
+
+    applyState(data) {
+      if (data.server_time_ms) {
+        this.serverOffsetMs = data.server_time_ms - Date.now();
+      }
+      if (data.completed) {
+        this.stage = "completed";
+        this.result = data;
+        this.question = null;
+        return;
+      }
+      this.stage = "active";
+      this.question = data.question;
+      this.selectedOptionIds = [];
+      this.startedAtMs = data.started_at_ms;
+      this.deadlineAtMs = data.deadline_at_ms;
+      this.advancingTimeout = false;
+      this.tick();
+    },
+
+    tick() {
+      if (this.stage !== "active" || !this.deadlineAtMs) return;
+      const serverNow = Date.now() + this.serverOffsetMs;
+      const diffMs = Math.max(0, this.deadlineAtMs - serverNow);
+      this.remainingSec = Math.ceil(diffMs / 1000);
+      const totalMs = Math.max(1000, this.deadlineAtMs - (this.startedAtMs || (this.deadlineAtMs - 20000)));
+      this.timerPct = Math.max(0, Math.min(100, Math.round((diffMs / totalMs) * 100)));
+
+      if (diffMs === 0 && !this.advancingTimeout && !this.busy) {
+        this.advancingTimeout = true;
+        setTimeout(() => this.advanceOnTimeout(), 600);
+      }
+    },
+
+    selectOption(optId) {
+      if (this.busy || this.remainingSec <= 0) return;
+      this.selectedOptionIds = [optId];
+    },
+
+    async startQuiz() {
+      this.busy = true;
+      this.errorMessage = "";
+      try {
+        const r = await fetch(cfg.startUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": cfg.csrfToken, "Content-Type": "application/json" },
+          body: "{}"
+        });
+        const data = await r.json();
+        if (r.ok && data.ok) {
+          this.applyState(data);
+        } else {
+          this.errorMessage = data.message || "Unable to start quiz.";
+        }
+      } catch (e) {
+        this.errorMessage = "Network error starting quiz.";
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async submitAnswer() {
+      if (this.busy || this.selectedOptionIds.length === 0 || !this.question) return;
+      this.busy = true;
+      this.errorMessage = "";
+      try {
+        const r = await fetch(cfg.submitUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": cfg.csrfToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question_id: this.question.id,
+            selected_option_ids: this.selectedOptionIds
+          })
+        });
+        const data = await r.json();
+        if (data.completed || data.question) {
+          this.applyState(data);
+        }
+        if (!data.ok && data.message) {
+          this.errorMessage = data.message;
+        }
+      } catch (e) {
+        this.errorMessage = "Network error submitting answer.";
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async advanceOnTimeout() {
+      if (this.stage !== "active") return;
+      this.busy = true;
+      try {
+        const r = await fetch(cfg.advanceUrl, {
+          method: "POST",
+          headers: { "X-CSRFToken": cfg.csrfToken, "Content-Type": "application/json" },
+          body: "{}"
+        });
+        const data = await r.json();
+        if (data.completed || data.question) {
+          this.applyState(data);
+        }
+      } finally {
+        this.busy = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

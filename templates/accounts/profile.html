@@ -1,0 +1,108 @@
+{% extends "dashboard_base.html" %}
+{% block title %}My Profile — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold">Profile <span class="text-[#B6FF00]">Settings</span></h1>
+      <p class="text-sm text-[#929AA5]">Manage your personal details and notification preferences.</p>
+    </div>
+    <span class="badge-lime">{{ user.get_role_display }}</span>
+  </div>
+
+  <div class="grid lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-7 glass-card p-6">
+      <form method="post" class="space-y-4">
+        {% csrf_token %}
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-[#929AA5] mb-1.5">First Name</label>
+            <input type="text" name="first_name" value="{{ form.first_name.value }}" class="input-dark" required />
+          </div>
+          <div>
+            <label class="block text-xs text-[#929AA5] mb-1.5">Last Name</label>
+            <input type="text" name="last_name" value="{{ form.last_name.value }}" class="input-dark" required />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-[#929AA5] mb-1.5">Email Address</label>
+          <input type="email" name="email" value="{{ form.email.value }}" class="input-dark" required />
+          {% if form.email.errors %}<p class="text-xs text-red-400 mt-1">{{ form.email.errors.0 }}</p>{% endif %}
+          {% if user.pending_email %}
+            <p class="text-xs text-amber-300 mt-1">Pending verification: <strong>{{ user.pending_email }}</strong> (your current email remains active until verified)</p>
+          {% endif %}
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-[#929AA5] mb-1.5">Phone Number</label>
+            <input type="text" name="phone_number" value="{{ form.phone_number.value }}" class="input-dark" required />
+            {% if form.phone_number.errors %}<p class="text-xs text-red-400 mt-1">{{ form.phone_number.errors.0 }}</p>{% endif %}
+          </div>
+          <div>
+            <label class="block text-xs text-[#929AA5] mb-1.5">Place (City / Town)</label>
+            <input type="text" name="place" value="{{ form.place.value }}" class="input-dark" required />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-[#929AA5] mb-1.5">Bio</label>
+          <textarea name="bio" rows="3" class="input-dark">{{ form.bio.value|default:'' }}</textarea>
+        </div>
+        <label class="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" name="email_notifications" {% if form.email_notifications.value %}checked{% endif %} class="w-4 h-4 accent-[#B6FF00]" />
+          <span>Receive upcoming &amp; live quiz email alerts</span>
+        </label>
+        <button type="submit" class="btn-lime">Save Profile</button>
+      </form>
+    </div>
+
+    <div class="lg:col-span-5 space-y-5">
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-[#B6FF00]/15 border border-[#B6FF00]/30 text-[#B6FF00] font-extrabold text-xl flex items-center justify-center">
+            {{ user.initials }}
+          </div>
+          <div>
+            <h2 class="font-bold text-lg">{{ user.full_name }}</h2>
+            <p class="text-xs text-[#929AA5]">{{ user.email }}</p>
+            <p class="text-xs text-[#929AA5] mt-0.5">
+              {% if user.is_email_verified %}
+                <span class="text-[#B6FF00]">Email Verified</span>
+              {% else %}
+                <span class="text-amber-300">Email Unverified</span>
+              {% endif %}
+            </p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+          <div class="p-3 rounded-xl bg-white/5">
+            <span class="text-[#929AA5] block">Quizzes Played</span>
+            <span class="text-lg font-bold">{{ user.profile.total_quizzes_participated }}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-white/5">
+            <span class="text-[#929AA5] block">Best Score</span>
+            <span class="text-lg font-bold text-[#B6FF00]">{{ user.profile.highest_score }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-6">
+        <h3 class="font-bold text-sm mb-3">Recent Sessions</h3>
+        <div class="space-y-2.5 text-xs">
+          {% for p in recent_participations %}
+            <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+              <div>
+                <p class="font-semibold text-[#F5F7FA]">{{ p.session.quiz.title }}</p>
+                <p class="text-[#929AA5]">{{ p.joined_at|date:"M d, Y" }}</p>
+              </div>
+              <span class="font-mono font-bold text-[#B6FF00]">{{ p.score }} pts</span>
+            </div>
+          {% empty %}
+            <p class="text-[#929AA5]">No quiz participations yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

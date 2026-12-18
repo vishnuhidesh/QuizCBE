@@ -1,0 +1,198 @@
+{% extends "dashboard_base.html" %}
+{% block title %}{{ quiz.title }} — Manage{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <!-- Header & Launch Live Session -->
+  <div class="glass-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-[#B6FF00]/20">
+    <div>
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="badge-lime">{{ quiz.get_status_display }}</span>
+        <span class="badge-muted">{{ quiz.get_quiz_mode_display }}</span>
+        <span class="badge-muted font-mono">Join Code: {{ quiz.join_code }}</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold">{{ quiz.title }}</h1>
+      <p class="text-sm text-[#929AA5] mt-1">{{ quiz.total_questions }} questions · {% if quiz.quiz_mode == 'SELF_PACED' and not quiz.is_timed %}Untimed{% else %}{{ quiz.max_duration_minutes }} min{% endif %} · {{ quiz.get_visibility_display }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <form method="post" action="{% url 'quizzes:quiz_toggle_active' quiz.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ghost text-xs {% if not quiz.is_active %}border-[#B6FF00]/40 text-[#B6FF00]{% endif %}">
+          {% if quiz.is_active %}Disable Quiz{% else %}Enable Quiz{% endif %}
+        </button>
+      </form>
+      <a href="{% url 'quizzes:quiz_edit' quiz.id %}" class="btn-ghost text-xs">Edit Config</a>
+      {% if quiz.quiz_mode == 'SELF_PACED' %}
+        <a href="{% url 'analytics:self_paced_report' quiz.id %}" class="btn-lime text-xs">Self-Paced Attempts &amp; Report</a>
+      {% else %}
+        <form method="post" action="{% url 'live_sessions:create_session' quiz.id %}" class="flex items-center gap-2">
+          {% csrf_token %}
+          <label class="flex items-center gap-1.5 text-xs text-[#929AA5] cursor-pointer">
+            <input type="checkbox" name="auto_advance" class="w-3.5 h-3.5 accent-[#B6FF00]" />
+            Auto-advance
+          </label>
+          <button type="submit" class="btn-lime text-xs">Launch Live Session</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Live & Past Sessions -->
+  <div class="glass-card p-6">
+    <h2 class="text-lg font-bold mb-4">Quiz Sessions</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-xs text-[#929AA5] border-b border-white/10">
+          <tr>
+            <th class="pb-3 pr-4">Session Title</th>
+            <th class="pb-3 pr-4">Code</th>
+            <th class="pb-3 pr-4">Status</th>
+            <th class="pb-3 pr-4">Host</th>
+            <th class="pb-3 text-right">Controls</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5">
+          {% for sess in sessions %}
+          <tr>
+            <td class="py-3 pr-4 font-semibold">{{ sess.title }}</td>
+            <td class="py-3 pr-4 font-mono text-[#B6FF00]">{{ sess.session_code }}</td>
+            <td class="py-3 pr-4"><span class="badge-muted">{{ sess.get_status_display }}</span></td>
+            <td class="py-3 pr-4 text-xs text-[#929AA5]">{{ sess.host.full_name|default:"-" }}</td>
+            <td class="py-3 text-right space-x-3 whitespace-nowrap">
+              <a href="{% url 'live_sessions:host_control' sess.id %}" class="text-xs font-semibold text-[#B6FF00] hover:underline">Host Console</a>
+              <a href="{% url 'analytics:session_report' sess.id %}" class="text-xs text-[#929AA5] hover:text-[#F5F7FA]">Report</a>
+              <a href="{% url 'leaderboard:session_leaderboard' sess.id %}" class="text-xs text-[#929AA5] hover:text-[#F5F7FA]">Leaderboard</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="py-6 text-center text-[#929AA5]">No live sessions launched yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Questions List + Add / Import -->
+  <div class="glass-card p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-bold">Questions ({{ questions|length }})</h2>
+        <p class="text-xs text-[#929AA5]">Supports MCQ, Multi-Select, True/False, Image, Text, Fill-in-Blank, and Numerical.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        {% if question_categories %}
+        <form method="get" class="flex items-center gap-2">
+          <select name="q_category" onchange="this.form.submit()" class="input-dark py-1.5 text-xs">
+            <option value="">All Categories</option>
+            {% for qc in question_categories %}
+              <option value="{{ qc.id }}" {% if selected_q_category == qc.id|stringformat:"s" %}selected{% endif %}>{{ qc.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% endif %}
+        <a href="{% url 'questions:import_template' %}" class="btn-ghost text-xs py-2">CSV Template</a>
+        <a href="{% url 'questions:create_for_quiz' quiz.id %}" class="btn-lime text-xs py-2">+ Add Question</a>
+      </div>
+    </div>
+
+    <!-- Bulk Import Form -->
+    <form method="post" action="{% url 'questions:bulk_import_quiz' quiz.id %}" enctype="multipart/form-data"
+          class="p-4 rounded-xl bg-white/[0.03] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+      {% csrf_token %}
+      <div class="flex items-center gap-3 text-xs">
+        <span class="font-semibold text-[#B6FF00]">Bulk Import (.csv / .xlsx):</span>
+        <input type="file" name="file" accept=".csv,.xlsx" required class="text-xs text-[#929AA5]" />
+      </div>
+      <button type="submit" class="btn-ghost text-xs py-2">Upload &amp; Import</button>
+    </form>
+
+    <div class="space-y-3">
+      {% for q in questions %}
+      <div class="p-4 rounded-2xl bg-[#0D1219] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-mono font-bold text-[#B6FF00]">#{{ q.order }}</span>
+            <span class="badge-muted">{{ q.get_question_type_display }}</span>
+            {% if q.category %}<span class="badge-lime text-[10px]">{{ q.category.name }}</span>{% endif %}
+            <span class="text-[#929AA5]">{{ q.marks }} pts · {{ q.time_limit_seconds }}s</span>
+          </div>
+          <p class="font-medium text-sm text-[#F5F7FA]">{{ q.text }}</p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0 text-xs">
+          <a href="{% url 'questions:edit' q.id %}" class="text-[#B6FF00] hover:underline">Edit</a>
+          <form method="post" action="{% url 'questions:delete' q.id %}" onsubmit="return confirm('Delete this question?');">
+            {% csrf_token %}
+            <button type="submit" class="text-red-400 hover:underline">Delete</button>
+          </form>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-sm text-[#929AA5] py-6 text-center">No questions added yet. Create one or import from CSV/Excel.</p>
+      {% endfor %}
+    </div>
+
+    <!-- Quick Add From Question Bank -->
+    {% if bank_questions %}
+    <form method="post" action="{% url 'questions:add_from_bank' quiz.id %}" class="pt-4 border-t border-white/10 space-y-3">
+      {% csrf_token %}
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">Reuse from Question Bank</h3>
+        <button type="submit" class="btn-ghost text-xs py-1.5">Add Selected to Quiz</button>
+      </div>
+      <div class="max-h-52 overflow-y-auto space-y-2 pr-2">
+        {% for bq in bank_questions %}
+        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] text-xs cursor-pointer">
+          <input type="checkbox" name="question_ids" value="{{ bq.id }}" class="w-4 h-4 accent-[#B6FF00]" />
+          <span class="badge-muted">{{ bq.get_question_type_display }}</span>
+          <span class="truncate text-[#F5F7FA]">{{ bq.text }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- Hosts & Danger Zone -->
+  <div class="grid md:grid-cols-2 gap-6">
+    <div class="glass-card p-6 space-y-4">
+      <h2 class="text-lg font-bold">Assigned Hosts</h2>
+      <div class="space-y-2">
+        {% for h in hosts %}
+        <div class="flex items-center justify-between text-xs p-2.5 rounded-xl bg-white/[0.03]">
+          <span>{{ h.user.full_name }} ({{ h.user.email }})</span>
+          {% if h.user_id != quiz.created_by_id %}
+          <form method="post" action="{% url 'quizzes:remove_host' quiz.id h.id %}">
+            {% csrf_token %}
+            <button type="submit" class="text-red-400 hover:underline">Remove</button>
+          </form>
+          {% else %}
+          <span class="badge-lime text-[10px]">Owner</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <form method="post" action="{% url 'quizzes:assign_host' quiz.id %}" class="flex gap-2 pt-2">
+        {% csrf_token %}
+        <select name="user" class="input-dark py-2 text-xs flex-1">
+          {% for u in assign_host_form.fields.user.queryset %}
+            <option value="{{ u.id }}">{{ u.full_name }} ({{ u.role }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn-ghost text-xs py-2">Assign Host</button>
+      </form>
+    </div>
+
+    <div class="glass-card p-6 flex flex-col justify-between gap-4 border-red-500/20">
+      <div>
+        <h2 class="text-lg font-bold text-red-300">Danger Zone</h2>
+        <p class="text-xs text-[#929AA5] mt-1">Deleting this quiz permanently removes all its questions, sessions, and results.</p>
+      </div>
+      <form method="post" action="{% url 'quizzes:quiz_delete' quiz.id %}" onsubmit="return confirm('Permanently delete this quiz?');">
+        {% csrf_token %}
+        <button type="submit" class="btn-danger text-xs">Delete Quiz Permanently</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

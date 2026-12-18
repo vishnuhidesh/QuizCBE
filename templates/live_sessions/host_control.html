@@ -1,0 +1,200 @@
+{% extends "dashboard_base.html" %}
+{% load static %}
+{% block title %}Host Console: {{ session.quiz.title }} — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6"
+     x-data="hostControlConsole({
+       sessionId: '{{ session.id }}',
+       csrfToken: '{{ csrf_token }}',
+       initialStatus: '{{ session.status }}',
+       initialIndex: {{ session.current_question_index }},
+       totalQuestions: {{ session.total_questions_count }},
+       initialAutoAdvance: {{ session.auto_advance|yesno:"true,false" }},
+       initialJoined: {{ participants|length }}
+     })"
+     x-init="init()">
+
+  <!-- Top Host Header -->
+  <div class="glass-card p-6 flex flex-wrap items-center justify-between gap-4 border-[#B6FF00]/25">
+    <div>
+      <div class="flex flex-wrap items-center gap-2 mb-1.5">
+        <span class="badge-lime" x-text="status"></span>
+        <span class="badge-muted font-mono">Session Code: <strong class="text-[#B6FF00]">{{ session.session_code }}</strong></span>
+        <span class="badge-muted font-mono">Quiz Code: {{ session.quiz.join_code }}</span>
+      </div>
+      <h1 class="text-2xl font-extrabold">{{ session.title|default:session.quiz.title }}</h1>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'live_sessions:join_session' session.id %}" target="_blank" class="btn-ghost text-xs py-2">Open Participant View</a>
+      <a href="{% url 'analytics:session_report' session.id %}" class="btn-ghost text-xs py-2">Analytics Report</a>
+      <a href="{% url 'leaderboard:session_leaderboard' session.id %}" class="btn-ghost text-xs py-2">Leaderboard</a>
+    </div>
+  </div>
+
+  <!-- Live Telemetry Strip -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="glass-card p-4">
+      <span class="text-xs text-[#929AA5] block">Online Now</span>
+      <span class="text-2xl font-extrabold text-[#B6FF00]" x-text="onlineCount"></span>
+      <span class="text-xs text-[#929AA5]"> / <span x-text="totalJoined"></span> joined</span>
+    </div>
+    <div class="glass-card p-4">
+      <span class="text-xs text-[#929AA5] block">Question Progress</span>
+      <span class="text-2xl font-extrabold" x-text="currentIndex >= 0 ? (currentIndex + 1) + ' / ' + totalQuestions : 'Waiting'"></span>
+    </div>
+    <div class="glass-card p-4">
+      <span class="text-xs text-[#929AA5] block">Server Timer</span>
+      <span class="text-2xl font-extrabold font-mono text-[#B6FF00]" x-text="status === 'ACTIVE' || status === 'PAUSED' ? remainingSec + 's' : '--'"></span>
+    </div>
+    <div class="glass-card p-4">
+      <span class="text-xs text-[#929AA5] block">Answers Received</span>
+      <span class="text-2xl font-extrabold" x-text="answeredCount"></span>
+      <span class="text-xs text-[#929AA5]"> submissions</span>
+    </div>
+  </div>
+
+  <!-- Primary Control Bar -->
+  <div class="glass-card p-5 flex flex-wrap items-center gap-3">
+    <template x-if="status === 'WAITING'">
+      <button @click="sendAction('start')" type="button" class="btn-lime">Start Live Quiz (Q1)</button>
+    </template>
+
+    <template x-if="status === 'ACTIVE' || status === 'PAUSED'">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button @click="sendAction('next')" type="button" class="btn-lime">
+          <span x-text="currentIndex + 1 >= totalQuestions ? 'Finish &amp; Publish Results' : 'Next Question &rarr;'"></span>
+        </button>
+
+        <template x-if="status === 'ACTIVE'">
+          <button @click="sendAction('pause')" type="button" class="btn-ghost">Pause Timer</button>
+        </template>
+        <template x-if="status === 'PAUSED'">
+          <button @click="sendAction('resume')" type="button" class="btn-lime">Resume Timer</button>
+        </template>
+
+        <button @click="sendAction('extend', {seconds: 15})" type="button" class="btn-ghost">+15s Extend</button>
+        <button @click="sendAction('reveal')" type="button" class="btn-ghost" :disabled="isAnswerRevealed">
+          <span x-text="isAnswerRevealed ? 'Answer Revealed' : 'Reveal Answer'"></span>
+        </button>
+        <button @click="sendAction('skip')" type="button" class="btn-ghost">Skip Question</button>
+        <button @click="if(confirm('End quiz session now?')) sendAction('end')" type="button" class="btn-danger">End Quiz</button>
+      </div>
+    </template>
+
+    <button @click="sendAction('toggle_auto')" type="button" class="btn-ghost ml-auto text-xs">
+      Auto-Advance: <strong class="ml-1" :class="autoAdvance ? 'text-[#B6FF00]' : 'text-[#929AA5]'" x-text="autoAdvance ? 'ON' : 'OFF'"></strong>
+    </button>
+
+    <button @click="if(confirm('Reset all scores and answers for this session?')) sendAction('reset')" type="button" class="btn-danger text-xs">
+      Reset Session
+    </button>
+  </div>
+
+  <!-- Main Workspace: Current Question & Live Distribution + Live Leaderboard -->
+  <div class="grid lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-7 space-y-6">
+      <!-- Current Question & Distribution -->
+      <div class="glass-card p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold">Live Question &amp; Answer Distribution</h2>
+          <span class="badge-muted" x-show="question" x-text="question ? question.question_type_display : ''"></span>
+        </div>
+
+        <template x-if="!question">
+          <p class="text-sm text-[#929AA5] py-8 text-center">Session is in the Waiting Room. Click <strong>Start Live Quiz</strong> to deliver Question 1 to all connected participants.</p>
+        </template>
+
+        <template x-if="question">
+          <div class="space-y-4">
+            <p class="text-base font-semibold text-[#F5F7FA]" x-text="question.text"></p>
+
+            <template x-if="question.options && question.options.length > 0">
+              <div class="space-y-2.5">
+                <template x-for="opt in question.options" :key="opt.id">
+                  <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium" :class="reveal && reveal.correct_option_ids.includes(opt.id) ? 'text-[#B6FF00] font-bold' : 'text-[#F5F7FA]'" x-text="opt.text"></span>
+                      <span class="font-mono text-[#929AA5]"><span x-text="optionCount(opt.id)"></span> (<span x-text="optionPct(opt.id)"></span>%)</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-300"
+                           :class="reveal && reveal.correct_option_ids.includes(opt.id) ? 'bg-[#B6FF00]' : 'bg-white/30'"
+                           :style="`width: ${optionPct(opt.id)}%`"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <template x-if="reveal && reveal.correct_answer_text">
+              <div class="p-3 rounded-xl bg-[#B6FF00]/10 border border-[#B6FF00]/30 text-xs">
+                Expected Answer: <strong class="text-[#B6FF00]" x-text="reveal.correct_answer_text"></strong>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+
+      <!-- Participant Roster with Moderation -->
+      <div class="glass-card p-6 space-y-4">
+        <h2 class="text-lg font-bold">Participant Moderation Roster</h2>
+        <div class="max-h-72 overflow-y-auto divide-y divide-white/5 text-xs">
+          {% for sp in participants %}
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <span class="font-semibold text-[#F5F7FA]">{{ sp.user.full_name }}</span>
+              <span class="text-[#929AA5]"> · {{ sp.user.place }}</span>
+              {% if sp.tab_switch_count > 0 %}
+                <span class="ml-2 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Tab switches: {{ sp.tab_switch_count }}</span>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-[#B6FF00]">{{ sp.score }} pts</span>
+              {% if not sp.is_removed %}
+                <button @click="if(confirm('Remove {{ sp.user.full_name|escapejs }}?')) sendAction('kick', {participant_id: {{ sp.id }}})"
+                        type="button" class="text-red-400 hover:underline">Kick</button>
+              {% else %}
+                <span class="text-red-400">Removed</span>
+              {% endif %}
+            </div>
+          </div>
+          {% empty %}
+            <p class="text-[#929AA5] py-4 text-center">No participants have joined yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Leaderboard Panel -->
+    <div class="lg:col-span-5 glass-card p-6 space-y-4">
+      <h2 class="text-lg font-bold">Live <span class="text-[#B6FF00]">Leaderboard</span></h2>
+      <div class="space-y-2.5">
+        <template x-for="row in leaderboard" :key="row.user_id">
+          <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0"
+                    :class="row.rank <= 3 ? 'bg-[#B6FF00] text-[#080B10]' : 'bg-white/10 text-[#F5F7FA]'"
+                    x-text="'#' + row.rank"></span>
+              <div class="min-w-0">
+                <p class="font-semibold text-sm truncate" x-text="row.name"></p>
+                <p class="text-[11px] text-[#929AA5]" x-text="row.place + ' · ' + row.correct_count + ' correct'"></p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-mono font-bold text-[#B6FF00]" x-text="row.score"></p>
+              <p class="text-[10px] text-[#929AA5]" x-text="row.response_time_sec + 's'"></p>
+            </div>
+          </div>
+        </template>
+        <template x-if="leaderboard.length === 0">
+          <p class="text-sm text-[#929AA5] py-8 text-center">Rankings appear as participants submit answers.</p>
+        </template>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/host_control.js' %}"></script>
+{% endblock %}

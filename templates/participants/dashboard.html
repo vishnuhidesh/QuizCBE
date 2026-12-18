@@ -1,0 +1,191 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Dashboard — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-8">
+  <!-- Header & Join Code -->
+  <div class="glass-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-[#B6FF00]/20">
+    <div>
+      <span class="badge-lime mb-2">Participant Arena</span>
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">
+        Welcome back, <span class="text-[#B6FF00]">{{ user.first_name }}</span>
+      </h1>
+      <p class="text-sm text-[#929AA5] mt-1">Enter a live session code or pick an upcoming competition below.</p>
+    </div>
+
+    <form method="post" action="{% url 'quizzes:join_by_code' %}" class="flex items-center gap-2.5 w-full lg:w-auto">
+      {% csrf_token %}
+      <input type="text" name="join_code" placeholder="ENTER CODE (E.G. ARCH26)"
+             class="input-dark uppercase font-mono tracking-wider lg:w-64" required />
+      <button type="submit" class="btn-lime whitespace-nowrap py-3 px-5">Join Now</button>
+    </form>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Quizzes Participated</p>
+      <p class="text-3xl font-extrabold mt-1">{{ stats.total_participated }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Average Score</p>
+      <p class="text-3xl font-extrabold mt-1 text-[#B6FF00]">{{ stats.average_score }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Highest Score</p>
+      <p class="text-3xl font-extrabold mt-1">{{ stats.highest_score }}</p>
+    </div>
+    <div class="glass-card p-5">
+      <p class="text-xs text-[#929AA5]">Best Ranking</p>
+      <p class="text-3xl font-extrabold mt-1 text-[#B6FF00]">
+        {% if stats.best_rank %}#{{ stats.best_rank }}{% else %}-{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <!-- Currently Active / Waiting Live Arenas -->
+  {% if live_sessions %}
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#B6FF00] animate-ping"></span>
+        Live &amp; Waiting Room <span class="text-[#B6FF00]">Quizzes</span>
+      </h2>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% for sess in live_sessions %}
+      <div class="glass-card glass-card-hover p-5 border-[#B6FF00]/30 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="badge-lime">{{ sess.get_status_display }}</span>
+            <span class="font-mono text-xs text-[#B6FF00]">{{ sess.session_code }}</span>
+          </div>
+          <h3 class="font-bold text-lg">{{ sess.title|default:sess.quiz.title }}</h3>
+          <p class="text-xs text-[#929AA5] mt-1">{{ sess.total_questions_count }} questions · {{ sess.joined_count }} joined</p>
+        </div>
+        <a href="{% url 'live_sessions:join_session' sess.id %}" class="btn-lime w-full py-2.5 text-xs">
+          {% if sess.status == 'ACTIVE' %}Enter Live Quiz{% else %}Enter Waiting Room{% endif %}
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Performance Trend & Recent History -->
+  <div class="grid lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-7 glass-card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">Performance Trend</h2>
+        <a href="{% url 'analytics:my_report' %}" class="text-xs text-[#B6FF00] hover:underline">Full Report &rarr;</a>
+      </div>
+      <div class="h-64">
+        <canvas id="participantTrendChart"></canvas>
+      </div>
+    </div>
+
+    <div class="lg:col-span-5 glass-card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">Recent Quiz History</h2>
+        <a href="{% url 'participants:history' %}" class="text-xs text-[#B6FF00] hover:underline">All History &rarr;</a>
+      </div>
+      <div class="space-y-3">
+        {% for att in self_paced_attempts|slice:":3" %}
+        <div class="p-3 rounded-xl bg-cyan-500/[0.04] border border-cyan-500/20 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm truncate">{{ att.quiz.title }}</p>
+            <p class="text-xs text-[#929AA5]">Self-Paced · {{ att.started_at|date:"M d, Y" }} · {{ att.get_status_display }}</p>
+          </div>
+          <div class="text-right shrink-0">
+            {% if att.status == 'IN_PROGRESS' %}
+              <a href="{% url 'quizzes:self_paced_exam' att.id %}" class="text-xs font-semibold text-[#B6FF00] hover:underline">Resume &rarr;</a>
+            {% elif att.quiz.release_results_manually and not att.quiz.results_released %}
+              <span class="text-[11px] text-[#929AA5]">Pending</span>
+            {% else %}
+              <p class="font-mono font-bold text-[#B6FF00]">{{ att.score|floatformat:"-2" }}</p>
+              <a href="{% url 'quizzes:self_paced_result' att.id %}" class="text-[11px] text-[#929AA5] hover:text-[#F5F7FA]">Result</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+        {% for item in history|slice:":5" %}
+        <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm truncate">{{ item.session.quiz.title }}</p>
+            <p class="text-xs text-[#929AA5]">{{ item.joined_at|date:"M d, Y" }} · {{ item.correct_count }} correct</p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="font-mono font-bold text-[#B6FF00]">{{ item.score }}</p>
+            <a href="{% url 'leaderboard:session_leaderboard' item.session.id %}" class="text-[11px] text-[#929AA5] hover:text-[#F5F7FA]">Rankings</a>
+          </div>
+        </div>
+        {% empty %}
+          {% if not self_paced_attempts %}
+            <p class="text-sm text-[#929AA5] py-6 text-center">You haven't participated in a quiz yet.</p>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming & Available Quizzes -->
+  {% if upcoming_quizzes %}
+  <div class="space-y-4">
+    <h2 class="text-xl font-bold">Upcoming <span class="text-[#B6FF00]">Scheduled Events</span></h2>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% for quiz in upcoming_quizzes %}
+        {% include "components/quiz_card.html" with quiz=quiz %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold">Available <span class="text-[#B6FF00]">Quizzes</span></h2>
+      <a href="{% url 'quizzes:catalog' %}" class="btn-ghost text-xs py-2">Browse Catalog</a>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% for quiz in available_quizzes %}
+        {% include "components/quiz_card.html" with quiz=quiz %}
+      {% empty %}
+        <p class="text-sm text-[#929AA5]">No public quizzes available right now.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const labels = {{ trend_labels_json|safe }};
+    const scores = {{ trend_scores_json|safe }};
+    const ctx = document.getElementById("participantTrendChart");
+    if (!ctx) return;
+    new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels.length ? labels : ["No attempts yet"],
+        datasets: [{
+          label: "Score",
+          data: scores.length ? scores : [0],
+          borderColor: "#B6FF00",
+          backgroundColor: "rgba(182, 255, 0, 0.12)",
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.35,
+          pointBackgroundColor: "#B6FF00"
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" } },
+          y: { ticks: { color: "#929AA5" }, grid: { color: "rgba(255,255,255,0.05)" }, beginAtZero: true }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

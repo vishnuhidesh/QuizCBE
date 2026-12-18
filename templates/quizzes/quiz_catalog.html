@@ -1,0 +1,51 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Browse Quizzes — Offenso QuizPulse{% endblock %}
+
+{% block dashboard_content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold">Explore <span class="text-[#B6FF00]">Quizzes</span></h1>
+      <p class="text-sm text-[#929AA5]">Register for upcoming events or jump into an active live session.</p>
+    </div>
+  </div>
+
+  <form method="get" class="glass-card p-4 grid sm:grid-cols-4 gap-3 items-end">
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Search</label>
+      <input type="text" name="q" value="{{ filters.q|default:'' }}" placeholder="Title or topic..." class="input-dark py-2" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Category</label>
+      <select name="category" class="input-dark py-2">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-[11px] text-[#929AA5] mb-1">Difficulty</label>
+      <select name="difficulty" class="input-dark py-2">
+        <option value="">Any Difficulty</option>
+        {% for val, lbl in difficulty_choices %}
+          <option value="{{ val }}" {% if filters.difficulty == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn-lime flex-1 py-2.5 text-xs">Filter</button>
+      <a href="{% url 'quizzes:catalog' %}" class="btn-ghost px-3 py-2.5 text-xs">Reset</a>
+    </div>
+  </form>
+
+  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for quiz in page_obj %}
+      {% include "components/quiz_card.html" with quiz=quiz %}
+    {% empty %}
+      <div class="col-span-full glass-card p-10 text-center text-[#929AA5]">No quizzes match your search criteria.</div>
+    {% endfor %}
+  </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}
