@@ -569,6 +569,37 @@ def self_paced_result_view(request, attempt_id):
             return redirect("quizzes:self_paced_exam", attempt_id=attempt.id)
 
     ctx = build_self_paced_result_context(attempt, is_admin=is_admin)
+    is_owner = attempt.user_id == request.user.id
+    in_progress_attempt = None
+    can_start_next = False
+    if is_owner and attempt.quiz.allow_multiple_attempts:
+        in_progress_attempt = QuizAttempt.objects.filter(
+            quiz=attempt.quiz,
+            session__isnull=True,
+            user=request.user,
+            status=QuizAttempt.Status.IN_PROGRESS,
+        ).order_by("-started_at").first()
+        if (
+            in_progress_attempt
+            and attempt.quiz.is_timed
+            and in_progress_attempt.deadline_at
+            and timezone.now() > in_progress_attempt.deadline_at
+        ):
+            finalize_self_paced_attempt(in_progress_attempt, auto_submitted=True)
+            in_progress_attempt = None
+        if in_progress_attempt is not None:
+            can_start_next = True
+        else:
+            avail_ok, _ = check_self_paced_availability(attempt.quiz, request.user)
+            can_start_next = avail_ok
+
+    ctx.update(
+        {
+            "is_owner": is_owner,
+            "in_progress_attempt": in_progress_attempt,
+            "can_start_next": can_start_next,
+        }
+    )
     return render(request, "quizzes/self_paced_result.html", ctx)
 
 

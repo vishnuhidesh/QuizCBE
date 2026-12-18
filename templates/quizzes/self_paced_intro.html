@@ -106,7 +106,9 @@
         </div>
         <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
           {% csrf_token %}
-          <button type="submit" class="btn-lime px-8 py-3">Start Quiz</button>
+          <button type="submit" class="btn-lime px-8 py-3">
+            {% if completed_attempts %}Start Next Attempt{% else %}Start Quiz{% endif %}
+          </button>
         </form>
       {% elif not avail_ok %}
         <div class="w-full p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200">

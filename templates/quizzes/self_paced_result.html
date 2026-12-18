@@ -5,7 +5,20 @@
 <div class="max-w-5xl space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <a href="{% url 'quizzes:self_paced_intro' quiz.id %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Quiz Intro</a>
-    <span class="badge-muted">Attempt #{{ attempt.attempt_number }}</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="badge-muted">Attempt #{{ attempt.attempt_number }}</span>
+      {% if is_owner and in_progress_attempt %}
+        <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-lime px-4 py-2 text-xs">Resume Attempt #{{ in_progress_attempt.attempt_number }}</button>
+        </form>
+      {% elif is_owner and can_start_next %}
+        <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-lime px-4 py-2 text-xs">Start Next Attempt &rarr;</button>
+        </form>
+      {% endif %}
+    </div>
   </div>
 
   <!-- Header -->
@@ -159,5 +172,22 @@
       Answer key and explanations are not enabled for participant review on this quiz.
     </div>
   {% endif %}
+
+  <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+    <a href="{% url 'quizzes:self_paced_intro' quiz.id %}" class="btn-ghost px-5 py-2.5 text-sm">
+      &larr; Back to Quiz Intro
+    </a>
+    {% if is_owner and in_progress_attempt %}
+      <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-lime px-6 py-2.5 text-sm">Resume Attempt #{{ in_progress_attempt.attempt_number }}</button>
+      </form>
+    {% elif is_owner and can_start_next %}
+      <form method="post" action="{% url 'quizzes:self_paced_start' quiz.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-lime px-6 py-2.5 text-sm">Start Next Attempt &rarr;</button>
+      </form>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

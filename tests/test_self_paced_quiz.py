@@ -246,6 +246,7 @@ def test_self_paced_navigation_autosave_modify_refresh_and_scoring(client):
     assert b"TLS secures HTTP inside HTTPS" in res_resp.content
 
     # Single-attempt prevents second start and redirects to completed result
+    assert b"Start Next Attempt" not in res_resp.content
     again_resp = client.post(reverse("quizzes:self_paced_start", args=[quiz.id]))
     assert again_resp.status_code == 302
     assert str(attempt.id) in again_resp.url
@@ -323,9 +324,31 @@ def test_untimed_mode_multiple_attempts_and_availability_window(client):
     assert att1.deadline_at is None
     client.post(reverse("quizzes:self_paced_submit", args=[att1.id]))
 
+    # Result and intro pages show "Start Next Attempt" for the owner
+    res1 = client.get(reverse("quizzes:self_paced_result", args=[att1.id]))
+    assert res1.status_code == 200
+    assert b"Start Next Attempt" in res1.content
+
+    intro_after = client.get(reverse("quizzes:self_paced_intro", args=[untimed_quiz.id]))
+    assert intro_after.status_code == 200
+    assert b"Start Next Attempt" in intro_after.content
+
+    # Admin viewing learner's result does not see "Start Next Attempt"
+    client.force_login(host)
+    admin_res1 = client.get(reverse("quizzes:self_paced_result", args=[att1.id]))
+    assert admin_res1.status_code == 200
+    assert b"Start Next Attempt" not in admin_res1.content
+
+    client.force_login(learner)
     client.post(reverse("quizzes:self_paced_start", args=[untimed_quiz.id]))
     att2 = QuizAttempt.objects.get(quiz=untimed_quiz, user=learner, attempt_number=2)
     assert att2.status == QuizAttempt.Status.IN_PROGRESS
+
+    # Viewing previous result while attempt #2 is in progress offers Resume instead
+    res1_while_active = client.get(reverse("quizzes:self_paced_result", args=[att1.id]))
+    assert res1_while_active.status_code == 200
+    assert b"Resume Attempt #2" in res1_while_active.content
+    assert b"Start Next Attempt" not in res1_while_active.content
 
 
 @pytest.mark.django_db
