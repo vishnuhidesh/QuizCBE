@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.http import JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from core.models import PlatformSettings
 
@@ -16,11 +17,18 @@ PROTECTED_PREFIXES = (
     "/platform/",
 )
 
+EXEMPT_PASSWORD_CHANGE_PREFIXES = (
+    "/static/",
+    "/media/",
+    "/health/",
+)
+
 
 class ActiveUserMiddleware:
     """
     1. Immediately invalidate sessions for deactivated accounts.
-    2. Block unverified accounts from accessing protected platform features.
+    2. Require users with a temporary admin-reset password to set a new password.
+    3. Block unverified accounts from accessing protected platform features.
     """
 
     def __init__(self, get_response):
@@ -32,6 +40,29 @@ class ActiveUserMiddleware:
                 logout(request)
                 messages.error(request, "Your account has been deactivated.")
                 return redirect("accounts:login")
+
+            if request.user.must_change_password:
+                allowed_paths = {
+                    reverse("accounts:force_password_change"),
+                    reverse("accounts:logout"),
+                }
+                if request.path not in allowed_paths and not any(
+                    request.path.startswith(p) for p in EXEMPT_PASSWORD_CHANGE_PREFIXES
+                ):
+                    if (
+                        request.headers.get("Accept", "").startswith("application/json")
+                        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                        or "/api/" in request.path
+                    ):
+                        return JsonResponse(
+                            {
+                                "ok": False,
+                                "code": "PASSWORD_CHANGE_REQUIRED",
+                                "detail": "Please choose a new password before continuing.",
+                            },
+                            status=403,
+                        )
+                    return redirect("accounts:force_password_change")
 
             if (
                 not request.user.is_superuser

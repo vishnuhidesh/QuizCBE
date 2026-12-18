@@ -60,6 +60,75 @@
   </div>
   {% endif %}
 
+  {% if can_reset_password %}
+  <div id="reset-password" class="glass-card p-6 space-y-4" x-data="{
+    showPw: false,
+    copied: false,
+    generate() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+      const arr = new Uint32Array(12);
+      crypto.getRandomValues(arr);
+      const pw = Array.from(arr, n => chars[n % chars.length]).join('');
+      this.$refs.newPw.value = pw;
+      this.$refs.confirmPw.value = pw;
+      this.showPw = true;
+      this.copied = false;
+    },
+    async copyPw() {
+      const val = this.$refs.newPw.value;
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        this.copied = true;
+        setTimeout(() => this.copied = false, 2000);
+      } catch (e) {}
+    }
+  }">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-bold text-base">Reset Password</h3>
+          {% if target_user.must_change_password %}
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Password change pending on next login
+            </span>
+          {% endif %}
+        </div>
+        <p class="text-xs text-[#929AA5]">Set a temporary password directly and share it with this user. They will be prompted to choose a new password on next sign-in. No email is sent.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" @click="generate()" class="btn-ghost text-xs py-2 px-3">Generate Password</button>
+        <button type="button" @click="copyPw()" class="btn-ghost text-xs py-2 px-3" x-text="copied ? 'Copied!' : 'Copy'"></button>
+      </div>
+    </div>
+
+    {% if reset_password_form.errors %}
+      <div class="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 space-y-1">
+        {% for field in reset_password_form %}
+          {% for err in field.errors %}<p>{{ err }}</p>{% endfor %}
+        {% endfor %}
+        {% for err in reset_password_form.non_field_errors %}<p>{{ err }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'accounts:user_reset_password' target_user.id %}" class="grid sm:grid-cols-3 gap-3 items-end">
+      {% csrf_token %}
+      <div>
+        <label class="block text-[11px] text-[#929AA5] mb-1">New Password</label>
+        <input x-ref="newPw" :type="showPw ? 'text' : 'password'" name="new_password" placeholder="Minimum 8 characters" class="input-dark py-2" required autocomplete="new-password" />
+      </div>
+      <div>
+        <label class="block text-[11px] text-[#929AA5] mb-1">Confirm Password</label>
+        <input x-ref="confirmPw" :type="showPw ? 'text' : 'password'" name="confirm_password" placeholder="Repeat password" class="input-dark py-2" required autocomplete="new-password" />
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" @click="showPw = !showPw" class="btn-ghost text-xs py-2.5 px-3" x-text="showPw ? 'Hide' : 'Show'"></button>
+        <button type="submit" class="btn-lime text-xs py-2.5 px-5 flex-1">Reset Password</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
   <div class="glass-card p-6">
     <h2 class="text-lg font-bold mb-4">Quiz Participation History</h2>
     <div class="overflow-x-auto">

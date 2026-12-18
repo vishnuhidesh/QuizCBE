@@ -84,6 +84,9 @@
           <td class="py-3.5 pr-4 text-xs text-[#929AA5]">{{ u.date_joined|date:"M d, Y" }}</td>
           <td class="py-3.5 text-right space-x-2 whitespace-nowrap">
             <a href="{% url 'accounts:user_detail' u.id %}" class="text-xs text-[#B6FF00] hover:underline">Profile</a>
+            {% if is_super_admin or u.role == 'PARTICIPANT' %}
+            <a href="{% url 'accounts:user_detail' u.id %}#reset-password" class="text-xs text-amber-300 hover:underline">Reset Password</a>
+            {% endif %}
             {% if u.id != user.id %}
             <form method="post" action="{% url 'accounts:user_toggle_active' u.id %}" class="inline">
               {% csrf_token %}

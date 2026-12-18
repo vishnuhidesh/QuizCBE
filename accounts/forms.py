@@ -156,3 +156,62 @@ class AdminCreateUserForm(forms.Form):
         pw = self.cleaned_data["password"]
         validate_password(pw)
         return pw
+
+
+class AdminResetPasswordForm(forms.Form):
+    new_password = forms.CharField(
+        min_length=8,
+        widget=forms.PasswordInput(attrs={"placeholder": "Enter new password"}),
+    )
+    confirm_password = forms.CharField(
+        min_length=8,
+        widget=forms.PasswordInput(attrs={"placeholder": "Confirm new password"}),
+    )
+
+    def __init__(self, *args, target_user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_user = target_user
+
+    def clean(self):
+        cleaned = super().clean()
+        new_pw = cleaned.get("new_password")
+        confirm_pw = cleaned.get("confirm_password")
+        if new_pw and confirm_pw and new_pw != confirm_pw:
+            self.add_error("confirm_password", "Passwords do not match.")
+        if new_pw:
+            try:
+                validate_password(new_pw, user=self.target_user)
+            except ValidationError as exc:
+                self.add_error("new_password", exc)
+        return cleaned
+
+
+class ForcePasswordChangeForm(forms.Form):
+    new_password = forms.CharField(
+        min_length=8,
+        widget=forms.PasswordInput(attrs={"placeholder": "Choose a new password"}),
+    )
+    confirm_password = forms.CharField(
+        min_length=8,
+        widget=forms.PasswordInput(attrs={"placeholder": "Confirm your new password"}),
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean(self):
+        cleaned = super().clean()
+        new_pw = cleaned.get("new_password")
+        confirm_pw = cleaned.get("confirm_password")
+        if new_pw and confirm_pw and new_pw != confirm_pw:
+            self.add_error("confirm_password", "Passwords do not match.")
+        if new_pw:
+            if self.user is not None and self.user.check_password(new_pw):
+                self.add_error("new_password", "Please choose a new password different from your temporary password.")
+            else:
+                try:
+                    validate_password(new_pw, user=self.user)
+                except ValidationError as exc:
+                    self.add_error("new_password", exc)
+        return cleaned

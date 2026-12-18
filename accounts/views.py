@@ -3,7 +3,7 @@ import io
 from datetime import datetime
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -20,7 +20,14 @@ from core.services import get_client_ip, log_audit, rate_limit_check
 from live_sessions.models import SessionParticipant
 
 from .email_service import consume_verification_token, send_verification_email
-from .forms import AdminCreateUserForm, LoginForm, ProfileUpdateForm, RegistrationForm
+from .forms import (
+    AdminCreateUserForm,
+    AdminResetPasswordForm,
+    ForcePasswordChangeForm,
+    LoginForm,
+    ProfileUpdateForm,
+    RegistrationForm,
+)
 from .models import User
 from .services import register_participant, verify_email_token
 from .sheet_sync import build_participants_workbook, sync_participants_workbook
@@ -92,6 +99,12 @@ def login_view(request):
                 )
             login(request, user)
             log_audit(user, "USER_LOGIN", target=user, ip_address=ip)
+            if user.must_change_password:
+                messages.info(
+                    request,
+                    "Your password was reset temporarily. Please choose a new personal password to continue.",
+                )
+                return redirect("accounts:force_password_change")
             next_url = request.POST.get("next") or request.GET.get("next")
             if next_url and next_url.startswith("/"):
                 return redirect(next_url)
@@ -246,15 +259,58 @@ def user_list_view(request):
     )
 
 
+def password_reset_info_view(request):
+    """Inform users that email-based password reset is disabled and handled by admins."""
+    if request.method == "POST":
+        messages.info(
+            request,
+            "Email-based password reset is disabled. Please contact an administrator to reset your password.",
+        )
+        return redirect("accounts:password_reset")
+    return render(request, "accounts/password_reset_form.html")
+
+
 @login_required
-@role_required("SUPER_ADMIN", "HOST")
-def user_detail_view(request, user_id):
-    target_user = get_object_or_404(User.objects.select_related("profile"), pk=user_id)
+def force_password_change_view(request):
+    """Require users whose password was reset by an admin to set their own new password."""
+    if not request.user.must_change_password:
+        if request.user.role in ("SUPER_ADMIN", "HOST") or request.user.is_superuser:
+            return redirect("analytics:admin_dashboard")
+        return redirect("participants:dashboard")
+
+    if request.method == "POST":
+        form = ForcePasswordChangeForm(request.POST, user=request.user)
+        if form.is_valid():
+            request.user.set_password(form.cleaned_data["new_password"])
+            request.user.must_change_password = False
+            request.user.save(update_fields=["password", "must_change_password"])
+            update_session_auth_hash(request, request.user)
+            log_audit(request.user, "USER_PASSWORD_CHANGED", target=request.user, ip_address=get_client_ip(request))
+            messages.success(request, "Your password has been updated. Welcome back!")
+            if request.user.role in ("SUPER_ADMIN", "HOST") or request.user.is_superuser:
+                return redirect("analytics:admin_dashboard")
+            return redirect("participants:dashboard")
+    else:
+        form = ForcePasswordChangeForm(user=request.user)
+
+    return render(request, "accounts/force_password_change.html", {"form": form})
+
+
+def _can_reset_user_password(actor, target_user) -> bool:
+    if is_super_admin(actor):
+        return True
+    return actor.role == User.Role.HOST and target_user.role == User.Role.PARTICIPANT
+
+
+def _render_user_detail(request, target_user, reset_password_form=None):
     participations = (
         SessionParticipant.objects.filter(user=target_user)
         .select_related("session", "session__quiz", "session__quiz__category")
         .order_by("-joined_at")[:30]
     )
+    can_reset_password = _can_reset_user_password(request.user, target_user)
+    if can_reset_password and reset_password_form is None:
+        reset_password_form = AdminResetPasswordForm(target_user=target_user)
     return render(
         request,
         "accounts/user_detail.html",
@@ -262,8 +318,17 @@ def user_detail_view(request, user_id):
             "target_user": target_user,
             "participations": participations,
             "role_choices": User.Role.choices,
+            "can_reset_password": can_reset_password,
+            "reset_password_form": reset_password_form,
         },
     )
+
+
+@login_required
+@role_required("SUPER_ADMIN", "HOST")
+def user_detail_view(request, user_id):
+    target_user = get_object_or_404(User.objects.select_related("profile"), pk=user_id)
+    return _render_user_detail(request, target_user)
 
 
 @login_required
@@ -332,6 +397,44 @@ def user_change_role_view(request, user_id):
     target_user.save(update_fields=["role", "is_staff", "is_superuser"])
     log_audit(request.user, "USER_ROLE_CHANGED", target=target_user, ip_address=get_client_ip(request), metadata={"role": new_role})
     messages.success(request, f"Updated role for {target_user.full_name} to {target_user.get_role_display()}.")
+    return redirect("accounts:user_detail", user_id=user_id)
+
+
+@login_required
+@role_required("SUPER_ADMIN", "HOST")
+@require_POST
+def user_reset_password_view(request, user_id):
+    target_user = get_object_or_404(User.objects.select_related("profile"), pk=user_id)
+    if not _can_reset_user_password(request.user, target_user):
+        messages.error(request, "You do not have permission to reset this user's password.")
+        return redirect("accounts:user_detail", user_id=user_id)
+
+    form = AdminResetPasswordForm(request.POST, target_user=target_user)
+    if not form.is_valid():
+        return _render_user_detail(request, target_user, reset_password_form=form)
+
+    target_user.set_password(form.cleaned_data["new_password"])
+    if target_user.pk != request.user.pk:
+        target_user.must_change_password = True
+        target_user.save(update_fields=["password", "must_change_password"])
+    else:
+        target_user.must_change_password = False
+        target_user.save(update_fields=["password", "must_change_password"])
+        update_session_auth_hash(request, target_user)
+    log_audit(
+        request.user,
+        "ADMIN_RESET_PASSWORD",
+        target=target_user,
+        ip_address=get_client_ip(request),
+    )
+    if target_user.pk != request.user.pk:
+        messages.success(
+            request,
+            f"Temporary password set for {target_user.full_name} ({target_user.email}). "
+            "Share it directly — they will be prompted to change it on their next sign-in.",
+        )
+    else:
+        messages.success(request, "Your password has been updated.")
     return redirect("accounts:user_detail", user_id=user_id)
 
 

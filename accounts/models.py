@@ -26,6 +26,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.PARTICIPANT, db_index=True)
     is_email_verified = models.BooleanField(default=False)
     pending_email = models.EmailField(blank=True, default="", db_index=True)
+    must_change_password = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True, db_index=True)
 
     USERNAME_FIELD = "email"
