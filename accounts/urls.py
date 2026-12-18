@@ -27,4 +27,5 @@ urlpatterns = [
     path("users/<int:user_id>/toggle-active/", views.user_toggle_active_view, name="user_toggle_active"),
     path("users/<int:user_id>/change-role/", views.user_change_role_view, name="user_change_role"),
     path("users/<int:user_id>/reset-password/", views.user_reset_password_view, name="user_reset_password"),
+    path("users/<int:user_id>/delete/", views.user_delete_view, name="user_delete"),
 ]

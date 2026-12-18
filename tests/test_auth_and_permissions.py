@@ -311,3 +311,75 @@ def test_admin_and_host_manual_password_reset(client, mailoutbox):
     )
     assert login_after.status_code == 302
     assert login_after.url == reverse("participants:dashboard")
+
+
+@pytest.mark.django_db
+def test_super_admin_can_delete_user_with_guards(client):
+    from core.models import AuditLog
+    from quizzes.models import Quiz
+
+    admin = User.objects.create_user(
+        email="deladmin@example.com",
+        password="AdminPassword!2026",
+        first_name="Del",
+        last_name="Admin",
+        phone_number="+14155553331",
+        place="Bengaluru",
+        role=User.Role.SUPER_ADMIN,
+        is_staff=True,
+        is_superuser=True,
+        is_email_verified=True,
+    )
+    host = User.objects.create_user(
+        email="delhost@example.com",
+        password="HostPassword!2026",
+        first_name="Del",
+        last_name="Host",
+        phone_number="+14155553332",
+        place="Bengaluru",
+        role=User.Role.HOST,
+        is_email_verified=True,
+    )
+    student = User.objects.create_user(
+        email="delstudent@example.com",
+        password="StudentPassword!2026",
+        first_name="Del",
+        last_name="Student",
+        phone_number="+14155553333",
+        place="Chennai",
+        role=User.Role.PARTICIPANT,
+        is_email_verified=True,
+    )
+    quiz = Quiz.objects.create(title="Host Created Quiz", created_by=host)
+
+    # Participant and Host cannot delete users
+    client.force_login(student)
+    assert client.post(reverse("accounts:user_delete", args=[host.id])).status_code == 403
+
+    client.force_login(host)
+    assert client.post(reverse("accounts:user_delete", args=[student.id])).status_code == 403
+    assert b"Delete User" not in client.get(reverse("accounts:user_detail", args=[student.id])).content
+
+    # Super Admin cannot delete self
+    client.force_login(admin)
+    self_resp = client.post(reverse("accounts:user_delete", args=[admin.id]))
+    assert self_resp.status_code == 302
+    assert User.objects.filter(pk=admin.pk).exists()
+
+    # Super Admin sees delete controls on directory & detail page
+    assert b"Confirm Delete" in client.get(reverse("accounts:user_list")).content
+    assert b"Delete User" in client.get(reverse("accounts:user_detail", args=[student.id])).content
+
+    # Deleting a host preserves quizzes they created and writes an audit log
+    del_resp = client.post(reverse("accounts:user_delete", args=[host.id]))
+    assert del_resp.status_code == 302
+    assert del_resp.url == reverse("accounts:user_list")
+    assert not User.objects.filter(pk=host.pk).exists()
+    quiz.refresh_from_db()
+    assert quiz.created_by is None
+    assert AuditLog.objects.filter(action="ADMIN_DELETED_USER", actor=admin, metadata__email="delhost@example.com").exists()
+
+    # Deleting a participant succeeds
+    del_stu = client.post(reverse("accounts:user_delete", args=[student.id]))
+    assert del_stu.status_code == 302
+    assert not User.objects.filter(pk=student.pk).exists()

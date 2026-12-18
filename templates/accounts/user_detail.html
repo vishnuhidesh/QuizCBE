@@ -2,7 +2,7 @@
 {% block title %}{{ target_user.full_name }} — User Profile{% endblock %}
 
 {% block dashboard_content %}
-<div class="space-y-6">
+<div class="space-y-6" x-data="{ confirmDeleteOpen: false }">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
       <a href="{% url 'accounts:user_list' %}" class="text-xs text-[#929AA5] hover:text-[#B6FF00]">&larr; Back to Directory</a>
@@ -158,5 +158,42 @@
       </table>
     </div>
   </div>
+
+  {% if is_super_admin and target_user.id != user.id %}
+  <div class="glass-card p-6 border-red-500/30 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h3 class="font-bold text-base text-red-300">Delete Account</h3>
+      <p class="text-xs text-[#929AA5] mt-0.5">
+        Permanently remove this user, their profile, quiz attempts, leaderboard entries, and notifications.
+        Quizzes and questions they created will remain intact.
+      </p>
+    </div>
+    <button type="button" @click="confirmDeleteOpen = true" class="btn-danger text-xs py-2.5 px-5">
+      Delete User
+    </button>
+  </div>
+
+  <div x-show="confirmDeleteOpen" x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div @click.outside="confirmDeleteOpen = false"
+         class="glass-card max-w-md w-full p-6 space-y-5 border-red-500/40">
+      <div>
+        <h3 class="text-lg font-bold text-red-300">Delete User Account?</h3>
+        <p class="text-sm text-[#929AA5] mt-2 leading-relaxed">
+          Permanently delete <strong class="text-[#F5F7FA]">{{ target_user.full_name }}</strong>
+          (<span class="font-mono text-xs text-[#F5F7FA]">{{ target_user.email }}</span>)?
+          This action cannot be undone.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button type="button" @click="confirmDeleteOpen = false" class="btn-ghost text-xs py-2 px-4">Cancel</button>
+        <form method="post" action="{% url 'accounts:user_delete' target_user.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn-danger text-xs py-2 px-5">Confirm Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

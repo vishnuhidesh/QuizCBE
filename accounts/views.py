@@ -30,7 +30,7 @@ from .forms import (
 )
 from .models import User
 from .services import register_participant, verify_email_token
-from .sheet_sync import build_participants_workbook, sync_participants_workbook
+from .sheet_sync import build_participants_workbook, schedule_participants_sheet_sync, sync_participants_workbook
 
 
 def register_view(request):
@@ -436,6 +436,37 @@ def user_reset_password_view(request, user_id):
     else:
         messages.success(request, "Your password has been updated.")
     return redirect("accounts:user_detail", user_id=user_id)
+
+
+@login_required
+@role_required("SUPER_ADMIN")
+@require_POST
+def user_delete_view(request, user_id):
+    target_user = get_object_or_404(User, pk=user_id)
+    if target_user.pk == request.user.pk:
+        messages.error(request, "You cannot delete your own account.")
+        return redirect("accounts:user_detail", user_id=user_id)
+    if (
+        target_user.role == User.Role.SUPER_ADMIN
+        and User.objects.filter(role=User.Role.SUPER_ADMIN).count() <= 1
+    ):
+        messages.error(request, "Cannot delete the last Super Administrator account.")
+        return redirect("accounts:user_detail", user_id=user_id)
+
+    deleted_name = target_user.full_name or target_user.email
+    deleted_email = target_user.email
+    deleted_role = target_user.role
+    log_audit(
+        request.user,
+        "ADMIN_DELETED_USER",
+        target=target_user,
+        ip_address=get_client_ip(request),
+        metadata={"email": deleted_email, "name": deleted_name, "role": deleted_role},
+    )
+    target_user.delete()
+    schedule_participants_sheet_sync()
+    messages.success(request, f"Deleted user account {deleted_name} ({deleted_email}).")
+    return redirect("accounts:user_list")
 
 
 @login_required
