@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -14,11 +15,18 @@ ALLOWED_HOSTS = [
     if h.strip()
 ]
 
+SITE_URL = os.environ.get("SITE_URL", "http://localhost").strip().rstrip("/")
+
 CSRF_TRUSTED_ORIGINS = [
-    o.strip()
+    o.strip().rstrip("/")
     for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "http://localhost,http://127.0.0.1").split(",")
     if o.strip()
 ]
+_site_parsed = urlparse(SITE_URL)
+if _site_parsed.scheme in ("http", "https") and _site_parsed.netloc:
+    _site_origin = f"{_site_parsed.scheme}://{_site_parsed.netloc}"
+    if _site_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_site_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -209,7 +217,6 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_BROWSER_XSS_FILTER = True
 RATE_LIMIT_ENABLED = os.environ.get("RATE_LIMIT_ENABLED", "True").lower() in ("1", "true", "yes")
-SITE_URL = os.environ.get("SITE_URL", "http://localhost")
 
 LOGGING = {
     "version": 1,
